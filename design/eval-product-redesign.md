@@ -16,7 +16,7 @@ Usability before monetisation; resources are not the constraint.
 | 1 | User and job | Which tech person, which recurring pain, how often | **Decided 13 Nov**: persona B |
 | 2 | Wedge | The one thing we do that Garmin, Whoop and Oura's AI coaches can't | **Decided 13 Nov**: W1, correct answers |
 | 3 | Product shape | App, chat bot, CLI, or a plug-in for the AI tools people already use | **Decided 13 Nov**: a remote connector inside Claude and ChatGPT, phone first; scheduled briefs (D1, email fallback) |
-| 4 | Data access | Garmin Health API, Apple Health, Health Connect, FIT uploads: legal and scalable | **In progress**: Garmin approval requested 13 Nov |
+| 4 | Data access | Garmin Health API, Apple Health, Health Connect, FIT uploads: legal and scalable | **In progress**: Garmin declined to review (13 Nov); self-service portal application not yet made |
 | 5 | Trust layer | Evals: LLM-coach benchmark (a) or device accuracy (b) | Open |
 | 6 | First version and build plan | What ships in 4–6 weeks, what is kept from today, what is dropped | Open |
 
@@ -24,6 +24,17 @@ Usability before monetisation; resources are not the constraint.
 
 Newest first. One line per decision: date, decision, why, what it rules out.
 
+- **19 Nov:** **Garmin will not give a written answer; we self-assess and apply
+  through the portal.** Their 13 Nov reply (found 19 Nov) was a standard response:
+  Personal and Starter are self-service, with no review of individual apps and no
+  guidance; data goes only to endpoints the licensee owns or controls; credentials
+  can't be shared; the licensee carries full responsibility for compliance. None of
+  our four questions was answered. Consequences: §5.2(o) written approval is not
+  available at these tiers, so X (the remote connector into Claude and ChatGPT)
+  stays unapproved. Its legal footing is now our own reading of the agreement, not
+  Garmin's. Backfill on Starter and the §15.10 consent format are still unverified.
+  Program communications are confidential, so this entry summarises rather than
+  quotes. What it rules out: waiting on Garmin as a gate.
 - **13 Nov:** **build a device-agnostic engine (v0) in TypeScript under `engine/`.**
   Layers: vendor adapters (Garmin first) → canonical model (units in field names,
   scores carry their scale, nights dated by wake day, flags and provenance on every
@@ -186,3 +197,5 @@ engine is trusted.
 
 - Segment 5: (a) LLM-coach benchmark or (b) device accuracy?
 - Segment 4: verify the Garmin API terms (the AI clause, read-only).
+- Segment 4: with no written approval available, is X still the first version, or
+  does the first version have to avoid §5.2(o)?

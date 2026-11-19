@@ -63,8 +63,9 @@ source is strong, **Low** when it is suggestive.
 
 - Do persona-B users pay for, or switch to, a better answer layer, or just tolerate it?
 - How large is the local-first-only group, compared with users happy to use cloud LLMs?
-- Will Garmin approve a connector into Claude or ChatGPT in writing (§5.2(o))? On
-  which tier?
+- ~~Will Garmin approve a connector into Claude or ChatGPT in writing (§5.2(o))?~~
+  No answer is coming: at the Personal and Starter tiers Garmin doesn't review apps
+  (19 Nov). Open now: does Enterprise review, and is it worth it before users exist?
 - Without backfill on Starter, how does a new user get the day-one aha?
 - Is consumer wearable data PHI under the OpenAI and Anthropic policies? Needs
   counsel.
@@ -79,6 +80,9 @@ source is strong, **Low** when it is suggestive.
 - Keep the file under about two pages. Detail belongs in the per-source files.
 
 ## Change log
+
+- **19 Nov 2026:** Garmin's 13 Nov reply: Personal and Starter are self-service, with
+  no app reviews and no written approvals. Endpoint and credential rules confirmed.
 
 - **13 Nov 2026:** verified Garmin's tiers and terms, and Claude and ChatGPT connector
   rules. §5.2(o) and OpenAI's PHI ban are new critical constraints.
