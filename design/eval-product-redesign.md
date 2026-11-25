@@ -18,12 +18,37 @@ Usability before monetisation; resources are not the constraint.
 | 3 | Product shape | App, chat bot, CLI, or a plug-in for the AI tools people already use | **Decided 13 Nov**: a remote connector inside Claude and ChatGPT, phone first; scheduled briefs (D1, email fallback) |
 | 4 | Data access | Garmin Health API, Apple Health, Health Connect, FIT uploads: legal and scalable | **In progress**: Garmin declined to review (13 Nov); self-service portal application not yet made |
 | 5 | Trust layer | Evals: LLM-coach benchmark (a) or device accuracy (b) | Open |
-| 6 | First version and build plan | What ships in 4–6 weeks, what is kept from today, what is dropped | Open |
+| 6 | First version and build plan | What ships in 4–6 weeks, what is kept from today, what is dropped | **In progress 25 Nov**: founder's own coach on the engine first (order logged) |
 
 ## Decision log
 
 Newest first. One line per decision: date, decision, why, what it rules out.
 
+- **25 Nov:** **the first real build is the founder's own coach on `engine/`, in
+  this order:** (1) apply for Garmin's Personal API key; (2) move the engine's Garmin
+  adapter to the official API and deploy it as a custom connector in the founder's
+  own Claude, which covers browser and phone with no UI of ours; (3) add a
+  `get_patterns(start, end)` tool; (4) retire the Python/n8n coach. Why: it is the
+  chosen product shape with one user, used daily, and it needs no one's approval.
+  Own data under one's own key into one's own Claude is low risk under §5.2(o),
+  though §15.10 still applies. Other users (Starter or Enterprise, backfill,
+  §5.2(o)) wait until this works.
+- **25 Nov:** **`get_patterns` lives in the engine's meaning layer only; no new rules
+  go into `tools/derived.py`.** It returns period comparisons and pairwise
+  correlations with n, plus flags and how_built. It is built on seven checks, each
+  from a mistake nearly made on the founder's data (28 Sep–25 Nov):
+  1. detect wear-pattern changes (daytime-only wear before 28 Sep reads resting HR
+     about 10 bpm high);
+  2. treat off-wrist nights as gaps, not zeros;
+  3. pair daily stress with nights by the wake-day rule;
+  4. make no claim below about 30 paired nights;
+  5. name confounders (stress and late sleep onset rose together);
+  6. flag implausible stage data (REM of 0);
+  7. flag circular pairs: Garmin's stress score is derived from HRV, and overnight
+     HRV and resting HR both track the same recovery state, so their correlations
+     are expected, not findings.
+  Why: these checks are W1 ("flag what it doesn't trust") made concrete. Rules out a
+  Python/DuckDB version (option B) and correlations reported without the checks.
 - **19 Nov:** **Garmin will not give a written answer; we self-assess and apply
   through the portal.** Their 13 Nov reply (found 19 Nov) was a standard response:
   Personal and Starter are self-service, with no review of individual apps and no
