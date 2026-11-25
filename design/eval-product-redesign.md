@@ -221,6 +221,9 @@ engine is trusted.
 ## Open questions
 
 - Segment 5: (a) LLM-coach benchmark or (b) device accuracy?
+- Segments 2–3, reopened 25 Nov: Claude and ChatGPT now read Apple Health and Health
+  Connect natively (US, Jan 2026). Does a connector still add enough, given full
+  Garmin data, correct meaning and flags, and markets outside the US? See CONTEXT.md.
 - Segment 4: verify the Garmin API terms (the AI clause, read-only).
 - Segment 4: with no written approval available, is X still the first version, or
   does the first version have to avoid §5.2(o)?

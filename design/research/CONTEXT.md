@@ -8,7 +8,7 @@ and cite its findings rather than intuition.
 - **Raw tagged items** are in `design/research/<source>.jsonl`; per-source write-ups
   in `design/research/<source>.md`.
 
-**Last updated:** 6 Nov 2026. **Evidence base:** 939 tagged public complaints, plus
+**Last updated:** 25 Nov 2026. **Evidence base:** 939 tagged public complaints, plus
 one founder's 6 weeks of daily use.
 
 ## Findings
@@ -41,6 +41,9 @@ source is strong, **Low** when it is suggestive.
 | **§5.2(o) bars building an API that provides end-user data to third-party platforms not approved by Garmin in writing. A connector into Claude or ChatGPT closely matches this.** | **Verified text; critical: written approval from Garmin needed for the connector** | same |
 | Claude: scheduled tasks can use connectors (paid plans); custom remote connectors work on mobile (one on the free plan); OAuth 2.0. ChatGPT: Tasks exist with push and email, but calling third-party connectors from a task is unclear; full connector support appears limited to business plans. | Verified (Claude); Unclear (ChatGPT) | `ai_app_connectors.md` |
 | **OpenAI's app guidelines: "Do not collect, solicit, or process… Protected health information (PHI)".** Anthropic treats healthcare as a high-risk use. | Verified text; whether wearable data counts as PHI needs counsel | same |
+| **Claude and ChatGPT read wearable data natively, in the US.** Claude's Apple Health and Android Health Connect integrations launched in beta in Jan 2026 for US Pro and Max users on iOS and Android, alongside HealthEx (records) and Function Health (labs). They are opt-in, health chats aren't used for training, and access is revocable. ChatGPT Health launched the same week. A US Garmin user can already route Garmin → Apple Health → Claude with no third party. | Verified (Anthropic announcement, press); no non-US availability found | [Anthropic](https://www.anthropic.com/news/healthcare-life-sciences), [NBC](https://www.nbcnews.com/tech/tech-news/anthropic-health-care-rcna252872), `research_notes/Wearable user discovery form/llm_privacy_consent.md` |
+| **The native route gets answers wrong in the way our wedge targets.** A Washington Post columnist gave ChatGPT Health and Claude about ten years of Apple Watch data. The heart-health grade swung between F and B when he asked again, a change of watch was read as a change in his heart, and age and sex were forgotten. His doctor found no problem. | Secondary coverage only (the original is paywalled) | `research_notes/Wearable user discovery form/llm_privacy_consent.md` |
+| **No published survey measures** whether wearable users want to correct wrong data, or how many insist on local-only AI. The discovery form (`discovery-form.gs`) is our only evidence for both. | Verified absence (Nov 2026 search) | `reports/Wearable user discovery form.md` |
 | Free open-source MCP servers on Garmin's Personal API already exist. | Verified | `garmin_api_terms.md` |
 | The vívoactive 5's FIT files carry undocumented message 140, which holds aerobic and anaerobic TE, recovery minutes and VO2 max that the Garmin app doesn't show. | Verified on 7 activities | this repo, 21 Oct 2026 |
 
@@ -67,6 +70,9 @@ source is strong, **Low** when it is suggestive.
   No answer is coming: at the Personal and Starter tiers Garmin doesn't review apps
   (19 Nov). Open now: does Enterprise review, and is it worth it before users exist?
 - Without backfill on Starter, how does a new user get the day-one aha?
+- Which Garmin data reaches Apple Health and Health Connect, and so Claude's native
+  integration? Believed to exclude Body Battery, HRV status, training effect and
+  recovery, but unverified. This sets how much our full-data route adds.
 - Is consumer wearable data PHI under the OpenAI and Anthropic policies? Needs
   counsel.
 - Apple Health and Health Connect: what is the access story for an independent app?
@@ -80,6 +86,9 @@ source is strong, **Low** when it is suggestive.
 - Keep the file under about two pages. Detail belongs in the per-source files.
 
 ## Change log
+
+- **25 Nov 2026:** Claude's and ChatGPT's native health integrations (US, Jan 2026)
+  and their documented misreadings; the discovery-form research and its two gaps.
 
 - **19 Nov 2026:** Garmin's 13 Nov reply: Personal and Starter are self-service, with
   no app reviews and no written approvals. Endpoint and credential rules confirmed.
