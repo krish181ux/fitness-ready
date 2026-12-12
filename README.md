@@ -139,12 +139,26 @@ sessions of the last two weeks with any logged effort, the journal, and the data
 gaps. It never recomputes the rubric. The week strip moves the whole page to an
 earlier day.
 
+It is drawn as a field log: each check is a reading against the range the rubric
+accepts, each night is a core sample with deep sleep at the bottom, and hatching
+marks anything the watch recorded badly or not at all. It follows the system's
+light or dark setting. The two typefaces (Besley and Archivo, both under the SIL
+Open Font License) are in `web/fonts/`, so the page makes no outside request.
+
 The chat box posts to `/chat` on the tools server, which forwards it to the
 agent's chat trigger in n8n (`N8N_CHAT_URL`). That webhook answers only while
 the trigger has **Make Chat Publicly Available** on and the workflow is
-active. The export has it on, but n8n keeps its own copy, so turn it on in the
-canvas too. The agent has no memory node, so each message is answered on its
-own: put the context in the question.
+active. The export has it on, but n8n keeps its own copy, so in the canvas turn
+it on and set **Allowed Origins (CORS)** to `http://localhost:5678`. Left at `*`,
+any website open in your browser can read the coach's answers. The agent has no
+memory node, so each message is answered on its own: put the context in the
+question. A question asked from a card carries the day on screen; a typed one is
+about today.
+
+Nothing here asks for a password, so Compose publishes the tools server and n8n
+on `127.0.0.1` only. Don't rebind them to open the dashboard on a phone: put
+something that authenticates in front of port 8000, such as `tailscale serve
+8000`, and leave n8n's port alone.
 
 ## Design decisions worth knowing
 

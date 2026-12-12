@@ -3,77 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#06080b">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#d6dad0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141b19" media="(prefers-color-scheme: dark)">
   <title>Ready</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%233ee08f' stroke-width='5' stroke-dasharray='56 19' stroke-linecap='round' transform='rotate(-90 16 16)'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23075e96' d='M7 23h18v7H7z'/%3E%3Cpath fill='%233c92c4' d='M7 12h18v10H7z'/%3E%3Cpath fill='%23b8622e' d='M7 6h18v5H7z'/%3E%3Cpath fill='%23f4f5ef' d='M7 2h18v3H7z'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
-
   <div class="shell">
     <main class="board" id="board">
-      <header class="topbar">
+      <header class="masthead">
         <div class="brand">
-          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" pathLength="100" /></svg>
+          <svg viewBox="0 0 18 28" aria-hidden="true"><path class="deep" d="M0 21h18v7H0z"/><path class="light" d="M0 10h18v10H0z"/><path class="rem" d="M0 4h18v5H0z"/><path class="awake" d="M0 0h18v3H0z"/></svg>
           <span>Ready</span>
         </div>
-        <div class="sync" id="sync" aria-live="polite"></div>
+        <p class="sync" id="sync" aria-live="polite"></p>
       </header>
 
       <nav class="week" id="week" aria-label="Choose a day"></nav>
-
-      <section class="hero card" id="hero" aria-live="polite"></section>
+      <section class="verdict" id="verdict" aria-live="polite"></section>
       <section class="checks" id="checks" aria-label="Readiness checks"></section>
 
-      <div class="grid">
-        <article class="card" id="sleepCard"></article>
-        <article class="card" id="hrvCard"></article>
-        <article class="card" id="rhrCard"></article>
-        <article class="card" id="dayCard"></article>
+      <section id="sleep"></section>
+      <div class="pair">
+        <section id="hrv"></section>
+        <section id="rhr"></section>
       </div>
-
-      <article class="card" id="sessionsCard"></article>
-
-      <div class="grid">
-        <article class="card" id="journalCard"></article>
-        <article class="card" id="gapsCard"></article>
+      <section id="sessions"></section>
+      <div class="pair">
+        <section id="body"></section>
+        <section id="journal"></section>
       </div>
+      <section id="gaps"></section>
 
       <footer class="footnote">
-        Readiness is a visible rubric, not a model: sleep trustworthy and ≥ 70, HRV inside its baseline band,
-        resting HR no more than 3 bpm over its 30-day mean, no recovery time left. One failed check is Amber,
-        two is Red. Not medical advice.
+        Readiness is a rule you can check, not a score. It asks for trustworthy sleep of 70 or more, HRV inside its
+        baseline band, resting heart rate no more than 3 bpm over its 30-day mean, and no recovery time left. One failed
+        check is Amber, two is Red. Not medical advice.
       </footer>
     </main>
 
     <aside class="coach" id="coach" aria-label="Coach">
       <header class="coach-head">
-        <div class="coach-id">
-          <span class="orb" aria-hidden="true"></span>
-          <div>
-            <b>Coach</b>
-            <small>Answers from your Garmin data</small>
-          </div>
+        <div>
+          <h2>Coach</h2>
+          <p>Answers from your Garmin data</p>
         </div>
-        <div class="coach-actions">
-          <button class="icon-btn" id="newChat" type="button" title="New conversation" aria-label="New conversation"></button>
-          <button class="icon-btn coach-close" id="coachClose" type="button" title="Close" aria-label="Close coach"></button>
-        </div>
+        <button class="plain" id="newChat" type="button">Start over</button>
+        <button class="plain coach-close" id="coachClose" type="button" aria-label="Close coach"></button>
       </header>
       <div class="thread" id="thread" aria-live="polite"></div>
       <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Ask about training, sleep, recovery…" aria-label="Message the coach" maxlength="4000"></textarea>
-        <button class="send" id="send" type="submit" aria-label="Send" disabled></button>
+        <textarea id="input" rows="1" placeholder="Ask, or log how you feel" aria-label="Message the coach" maxlength="4000"></textarea>
+        <button class="solid" id="send" type="submit" disabled>Send</button>
       </form>
-      <p class="fineprint">Not medical advice. Wrist numbers are approximate.</p>
+      <p class="fineprint">Not medical advice. Wrist readings are approximate.</p>
     </aside>
   </div>
 
-  <button class="coach-fab" id="coachOpen" type="button" aria-label="Open coach">
-    <span class="orb" aria-hidden="true"></span><span>Ask Coach</span>
-  </button>
+  <button class="solid coach-call" id="coachOpen" type="button">Ask the coach</button>
 
   <div class="tip" id="tip" role="tooltip"></div>
   <script type="module" src="app.js"></script>

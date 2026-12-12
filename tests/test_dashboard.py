@@ -8,12 +8,31 @@ import urllib.error
 
 import pytest
 
+from db import REPO_ROOT
+
 
 def test_dashboard_is_served_at_the_root(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "<title>Ready</title>" in response.text
     assert client.get("/app.js").status_code == 200
+
+
+def test_the_browser_rechecks_the_pages_files_on_every_load(client):
+    first = client.get("/app.js")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/app.js", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+    assert again.headers["cache-control"] == "no-cache"
+
+
+def test_the_page_makes_no_outside_request(client):
+    """Health data stays on this machine, so its fonts and scripts come from here too."""
+    for path in ("/", "/styles.css", "/app.js"):
+        text = client.get(path).text.replace("http://www.w3.org/2000/svg", "")
+        assert "http://" not in text and "https://" not in text, path
+    assert client.get("/fonts/besley.woff2").status_code == 200
+    assert client.get("/fonts/archivo.woff2").status_code == 200
 
 
 def test_tool_routes_still_win_over_the_static_mount(client):
@@ -31,6 +50,48 @@ def test_chat_relays_one_message_and_the_agents_reply(client, monkeypatch):
     body = client.post("/chat", json={"session_id": "s1", "message": "Should I train?"}).json()
     assert body == {"reply": "Rest today."}
     assert sent == {"action": "sendMessage", "sessionId": "s1", "chatInput": "Should I train?"}
+
+
+def test_chat_passes_the_day_on_screen_as_the_workflows_as_of_date(client, monkeypatch):
+    sent = {}
+
+    def fake_urlopen(request, timeout):
+        sent.update(json.loads(request.data))
+        return io.BytesIO(b'{"output": "ok"}')
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    turn = {"session_id": "s", "message": "How has my load looked?", "as_of": "2026-09-11"}
+    assert client.post("/chat", json=turn).status_code == 200
+    assert sent["as_of_date"] == "2026-09-11"
+    # The name the Set node reads; renamed there, the date would be dropped silently.
+    workflow = (REPO_ROOT / "n8n" / "workflow_agent.json").read_text()
+    assert "$json.as_of_date || $now" in workflow
+
+
+def test_chat_rejects_a_day_that_is_not_a_date(client):
+    turn = {"session_id": "s", "message": "hi", "as_of": "last tuesday"}
+    assert client.post("/chat", json=turn).status_code == 422
+
+
+@pytest.mark.parametrize("content_type", ["text/plain", "application/x-www-form-urlencoded"])
+def test_chat_ignores_the_requests_another_website_can_send(client, monkeypatch, content_type):
+    """A page elsewhere can post these without a CORS preflight; JSON it cannot."""
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: pytest.fail("reached n8n"))
+    response = client.post("/chat", content='{"session_id": "s", "message": "hi"}',
+                           headers={"Content-Type": content_type})
+    assert response.status_code == 422
+
+
+def test_unauthenticated_services_are_published_to_this_machine_only():
+    compose = (REPO_ROOT / "docker-compose.yml").read_text()
+    for port in (8000, 5678):
+        assert f'ports: ["127.0.0.1:{port}:{port}"]' in compose
+
+
+def test_the_public_chat_trigger_is_not_open_to_every_website():
+    workflow = json.loads((REPO_ROOT / "n8n" / "workflow_agent.json").read_text())
+    trigger = next(n for n in workflow["nodes"] if n["type"].endswith(".chatTrigger"))
+    assert trigger["parameters"]["options"]["allowedOrigins"] == "http://localhost:5678"
 
 
 def test_chat_accepts_n8n_answering_with_a_list(client, monkeypatch):

@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from typing import Any
 
 import duckdb
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -266,13 +266,18 @@ def get_journal(
 class ChatTurn(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=4000)
+    as_of: date | None = Field(
+        default=None, description="The day on screen, for a question a card asks about it. "
+                                  "Omitted for a typed message, which is about today.")
 
 
 @app.post("/chat", summary="The dashboard's chat box: one message to the n8n agent, its reply back")
 def chat(turn: ChatTurn) -> dict[str, str]:
-    body = json.dumps({"action": "sendMessage", "sessionId": turn.session_id,
-                       "chatInput": turn.message}).encode()
-    request = urllib.request.Request(N8N_CHAT_URL, data=body,
+    body = {"action": "sendMessage", "sessionId": turn.session_id, "chatInput": turn.message}
+    if turn.as_of:
+        # The workflow's Set node reads this, and falls back to today without it.
+        body["as_of_date"] = turn.as_of.isoformat()
+    request = urllib.request.Request(N8N_CHAT_URL, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=CHAT_TIMEOUT_S) as response:
@@ -295,9 +300,22 @@ def chat(turn: ChatTurn) -> dict[str, str]:
     return {"reply": reply}
 
 
+class WebFiles(StaticFiles):
+    """The page's files, rechecked on every load.
+
+    Without a Cache-Control header a browser guesses how long to keep a file, so
+    an update could pair the new page with last week's script.
+    """
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Mounted last: routes declared above take precedence over the static files.
 if WEB_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+    app.mount("/", WebFiles(directory=WEB_DIR, html=True), name="web")
 
 
 def main() -> None:  # pragma: no cover - convenience entrypoint
