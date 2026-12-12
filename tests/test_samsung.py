@@ -147,3 +147,23 @@ def test_two_watches_never_share_a_database(tmp_path, db_file):
         with pytest.raises(ExportError, match="already holds garmin data"):
             load(w.save(tmp_path / "export.zip"), conn, 150)
         assert conn.execute("SELECT count(*) FROM sleep WHERE date = '2026-11-05'").fetchone() == (0,)
+
+
+def test_the_dashboard_reads_a_samsung_database(tmp_path, monkeypatch):
+    """Loading twice changes nothing, and readiness rests on the three checks Samsung can feed."""
+    from fastapi.testclient import TestClient
+    from tools.server import app
+
+    end, path = date(2026, 11, 5), tmp_path / "samsung.duckdb"
+    export = build(tmp_path / "export.zip", end)
+    with connect(path) as conn:
+        first = load(export, conn, 150).written
+        assert load(export, conn, 150).written == first
+        assert conn.execute("SELECT count(*) FROM sleep").fetchone() == (first["sleep"],)
+        assert all(count > 20 for table, count in first.items() if table != "user_metrics")
+    monkeypatch.setenv("WEARABLE_DB", str(path))
+    with TestClient(app) as client:
+        assert client.get("/health").json()["sources"] == ["samsung"]
+        history = client.get("/dashboard/readiness_history", params={"end_date": "2026-11-05"}).json()["rows"]
+    called = [r for r in history if r["colour"] != "insufficient_data"]
+    assert len(called) > 20 and all("hrv" in r["missing"] for r in called)

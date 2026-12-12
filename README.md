@@ -169,20 +169,44 @@ tools once).
 
 ## The dashboard
 
-<http://localhost:8000> (or `make serve` without Docker) is a dashboard and a
-chat with the agent, side by side. It is static files in `web/`, with no build
-step, and every number on it comes from the same tools the agent calls: the
-readiness verdict and its four checks, sleep stages and the last 14 nights,
-HRV against Garmin's baseline band, resting HR against its 30-day mean, the
-sessions of the last two weeks with any logged effort, the journal, and the data
-gaps. It never recomputes the rubric. The week strip moves the whole page to an
-earlier day.
+<http://localhost:8000> (or `make serve` without Docker). It is static files in
+`web/`, with no build step and no library, and every number on it comes from the
+same tools the agent calls. It never recomputes the rubric.
 
-It is drawn as a field log: each check is a reading against the range the rubric
-accepts, each night is a core sample with deep sleep at the bottom, and hatching
-marks anything the watch recorded badly or not at all. It follows the system's
-light or dark setting. The two typefaces (Besley and Archivo, both under the SIL
-Open Font License) are in `web/fonts/`, so the page makes no outside request.
+It is one page of seven sections, in the order they are read:
+
+| Section | What it answers first |
+|---|---|
+| Readiness | Can I train hard today, and which check says no? |
+| Fitness sessions | How much this week, against a usual one? |
+| Heart | Has anything moved by more than it usually does? |
+| Sleep | Last night, and how far short of seven hours the week is |
+| The rest of the day | Is any reading outside my usual range? |
+| Your usual week | Where do weekends differ? |
+| Journal | A form to log what the watch can't see, and what I've logged |
+
+The dial at the top tunes the day: drag the scale, click a day on it, or use the arrow
+keys. The figures beside it set how much time to show. It opens on one day. At 7, 28 or
+90 days each section shows its history on the same axis, with one cursor through them
+all; `Table` shows the same days as text. The address holds the day and the range.
+
+Sentences sit beside the evidence they are about. Each names what it rests on and isn't
+said when there are too few days. `web/insights.js` works them out (`make test` checks it
+if Node is installed) and `web/words.js` phrases them. They make no claim about causes.
+Correlations belong to the engine's `get_patterns` (decision log, 25 Nov).
+
+Reading the marks: readiness is four bars, one per check, always in the order sleep, HRV,
+resting HR, recovery. Solid passed, open failed, dashed missing. In a chart, a night that
+passed is a filled bar, one that failed is open, one the watch flagged is hatched. A dash
+on the floor of a track is a missing reading. Nothing is drawn as zero or bridged.
+"Usual" always means the middle four days in five of the last 28.
+
+The background takes a trace of the pinned day's verdict. The words and the bars always
+say the same thing, and a switch at the foot of the page turns it off.
+
+The reasons are in `design/ready-interface.md`. The two typefaces (Instrument Sans
+and IBM Plex Mono, both under the SIL Open Font License) are in `web/fonts/`, so
+the page makes no outside request.
 
 The chat box posts to `/chat` on the tools server, which forwards it to the
 agent's chat trigger in n8n (`N8N_CHAT_URL`). That webhook answers only while
