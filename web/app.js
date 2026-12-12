@@ -26,20 +26,15 @@ const daysBetween = (a, b) => Math.round((b - a) / 86400000);
 const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
 
 const hm = (minutes) => {
-  if (minutes == null) return "—";
+  if (minutes == null) return "None";
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 };
-const hmBig = (minutes) => {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return `<span class="big num">${h}<span class="unit">h</span> ${String(m).padStart(2, "0")}<span class="unit">m</span></span>`;
-};
-const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
-const thousands = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-GB"));
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`.replace("-", "\u2212"));
+const thousands = (n) => (n == null ? "None" : Math.round(n).toLocaleString("en-GB"));
 const upper = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const listJoin = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+const listJoin = (items, word = "and") => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`);
 
 async function api(path, params = {}) {
   const url = new URL(path, location.href);
@@ -60,78 +55,65 @@ const store = {
   set(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } },
 };
 
-// -------------------------------------------------------------------- icons
+// -------------------------------------------------------------------- marks
 
 const ICONS = {
-  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-  wave: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
-  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-  timer: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
-  battery: '<rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/><path d="M6 11v2"/><path d="M10 11v2"/>',
-  bolt: '<path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z"/>',
-  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
-  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/>',
-  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/>',
-  chevL: '<path d="m15 18-6-6 6-6"/>',
-  chevR: '<path d="m9 18 6-6-6-6"/>',
-  arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
-  compose: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  sunrise: '<path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m8 6 4-4 4 4"/><path d="M16 18a4 4 0 0 0-8 0"/>',
-  run: '<circle cx="14.5" cy="4" r="1.8"/><path d="M7.5 21.5 10.5 16l3 2.5V22"/><path d="M5 11.5 8.5 8l4.5.5 2.5 3.5 3.5 1.2"/><path d="m10.5 16 2.2-7.3"/>',
-  walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
-  bike: '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
-  dumbbell: '<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3 9.5v5"/><path d="M21 9.5v5"/><path d="M6.5 12h11"/>',
-  racquet: '<ellipse cx="14.5" cy="9.5" rx="5.2" ry="6.4" transform="rotate(45 14.5 9.5)"/><path d="m10.4 13.6-7 7"/><path d="M11 6.5l7 7M9.5 9l5.5 5.5"/>',
-  swim: '<path d="M2 7c.6.5 1.2 1 2.5 1C7 8 7 6 9.5 6c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 17c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
-  mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
-  lotus: '<path d="M12 20c-4 0-8-2-9-6 3 0 6 1 9 4 3-3 6-4 9-4-1 4-5 6-9 6Z"/><path d="M12 18c-2-2-3-5-3-8 1.2.6 2.2 1.5 3 2.6.8-1.1 1.8-2 3-2.6 0 3-1 6-3 8Z"/>',
+  prev: '<path d="M15 5 8 12l7 7"/>',
+  next: '<path d="m9 5 7 7-7 7"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
+const icon = (name) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${ICONS[name]}</svg>`;
 
-const icon = (name, cls = "") =>
-  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] ?? ICONS.wave}</svg>`;
+// A result is never told by colour alone: each has its own mark and its word.
+const MARKS = {
+  pass: '<path d="M2 6.5 5 9.5 10.5 2.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+  fail: '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+  missing: '<path d="M2 6h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="2 2"/>',
+};
+const status = (result, word) =>
+  `<span class="status ${result}"><svg viewBox="0 0 12 12" aria-hidden="true">${MARKS[result] ?? MARKS.missing}</svg>${esc(word)}</span>`;
 
-const ACTIVITY_ICONS = [
-  [/run/, "run"], [/walk/, "walk"], [/hik|mountain/, "mountain"], [/cycl|bik|ride/, "bike"],
-  [/strength|weight|gym|hiit/, "dumbbell"], [/badminton|tennis|squash|padel|pickle/, "racquet"],
-  [/swim/, "swim"], [/yoga|pilates|breath|stretch/, "lotus"],
-];
-const activityIcon = (type) => ACTIVITY_ICONS.find(([re]) => re.test(type || ""))?.[1] ?? "wave";
 const activityName = (type) => upper((type || "activity").replaceAll("_", " "));
 
 // ------------------------------------------------------------------ meaning
 
 // One action per colour (SPEC §8: train hard / easy / rest), no more.
 const VERDICT = {
-  green: { label: "Green", title: "Ready for a hard session", action: "Train hard today", icon: "bolt" },
-  amber: { label: "Amber", title: "Keep it easy today", action: "Easy session only", icon: "walk" },
-  red: { label: "Red", title: "Make it a rest day", action: "Rest, or a gentle walk", icon: "moon" },
-  insufficient_data: { label: "No call", title: "Not enough data to call it", action: "Sync the watch, then check again", icon: "info" },
+  green: { label: "Green", title: "Ready for a hard session", action: "Train hard." },
+  amber: { label: "Amber", title: "Keep it easy", action: "An easy session only." },
+  red: { label: "Red", title: "Make it a rest day", action: "Rest, or a gentle walk." },
+  insufficient_data: { label: "No call", title: "Not enough data to call it", action: "Sync the watch, then check again." },
 };
 
 const CHECKS = {
-  sleep: { label: "Sleep", noun: "sleep", icon: "moon", accent: "var(--sleep)" },
-  hrv: { label: "HRV", noun: "HRV", icon: "wave", accent: "var(--hrv)" },
-  resting_hr: { label: "Resting HR", noun: "resting heart rate", icon: "heart", accent: "var(--rhr)" },
-  recovery: { label: "Recovery", noun: "recovery", icon: "timer", accent: "var(--load)" },
+  sleep: { label: "Sleep", noun: "sleep" },
+  hrv: { label: "HRV", noun: "HRV" },
+  resting_hr: { label: "Resting HR", noun: "resting heart rate" },
+  recovery: { label: "Recovery", noun: "recovery" },
 };
 const CHECK_ORDER = ["sleep", "hrv", "resting_hr", "recovery"];
 const SESSIONS_SHOWN = 5;
 
 const KINDS = {
-  rpe: { label: "Effort", glyph: "RPE", c: "var(--load)", max: 10 },
-  soreness: { label: "Soreness", glyph: "So", c: "var(--rhr)", max: 10 },
-  energy: { label: "Energy", glyph: "En", c: "var(--battery)", max: 10 },
-  stress: { label: "Stress", glyph: "St", c: "var(--amber)", max: 10 },
-  alcohol: { label: "Alcohol", glyph: "Al", c: "var(--rem)", unit: ["drink", "drinks"] },
-  caffeine: { label: "Caffeine", glyph: "Ca", c: "var(--light)", unit: ["cup", "cups"] },
-  illness: { label: "Illness", glyph: "Il", c: "var(--red)" },
-  injury: { label: "Injury", glyph: "In", c: "var(--red)" },
-  note: { label: "Note", glyph: "N", c: "var(--muted)" },
+  rpe: { label: "Effort", max: 10 },
+  soreness: { label: "Soreness", max: 10 },
+  energy: { label: "Energy", max: 10 },
+  stress: { label: "Stress", max: 10 },
+  alcohol: { label: "Alcohol", unit: ["drink", "drinks"] },
+  caffeine: { label: "Caffeine", unit: ["cup", "cups"] },
+  illness: { label: "Illness" },
+  injury: { label: "Injury" },
+  note: { label: "Note" },
 };
+
+// Sleep is drawn as a core sample: the deepest layer at the bottom.
+const LAYERS = [
+  ["deep_min", "Deep", "var(--deep)"],
+  ["light_min", "Light", "var(--light)"],
+  ["rem_min", "REM", "var(--rem)"],
+  ["awake_min", "Awake", "var(--awake)"],
+];
 
 // ------------------------------------------------------------------- state
 
@@ -144,10 +126,12 @@ const state = {
   allSessions: false,
   lastSessions: null,
 };
+// The rubric's limits, read from the rules the tool returns with each check.
+const limits = { sleep: 70, resting_hr: 3 };
 // Only requests still in flight are shared. A finished verdict is never reused:
-// a night that syncs late changes it, and the sleep card beside it is refetched.
+// a night that syncs late changes it, and the sleep section beside it is refetched.
 const readinessInFlight = new Map();
-const lastVerdict = new Map(); // day -> colour, so the week's dots don't blink
+const lastVerdict = new Map(); // day -> colour, so the week strip doesn't blink
 
 function readiness(day) {
   const key = iso(day);
@@ -160,9 +144,9 @@ function readiness(day) {
 }
 
 const el = {
-  board: $("#board"), sync: $("#sync"), week: $("#week"), hero: $("#hero"), checks: $("#checks"),
-  sleep: $("#sleepCard"), hrv: $("#hrvCard"), rhr: $("#rhrCard"), day: $("#dayCard"),
-  sessions: $("#sessionsCard"), journal: $("#journalCard"), gaps: $("#gapsCard"), tip: $("#tip"),
+  board: $("#board"), sync: $("#sync"), week: $("#week"), verdict: $("#verdict"), checks: $("#checks"),
+  sleep: $("#sleep"), hrv: $("#hrv"), rhr: $("#rhr"), body: $("#body"),
+  sessions: $("#sessions"), journal: $("#journal"), gaps: $("#gaps"), tip: $("#tip"),
 };
 
 // ------------------------------------------------------------------- charts
@@ -203,7 +187,9 @@ function bindHover(host, points, height) {
       guide.classList.add("on");
     }
     el.tip.innerHTML = near.tip;
-    el.tip.style.left = `${box.left + near.x}px`;
+    // Kept inside the window: the first and last nights sit at its edges.
+    const half = el.tip.offsetWidth / 2 + 8;
+    el.tip.style.left = `${Math.min(innerWidth - half, Math.max(half, box.left + near.x))}px`;
     el.tip.style.top = `${box.top + (near.y ?? height * 0.3)}px`;
     el.tip.classList.add("on");
   };
@@ -240,34 +226,45 @@ function xLabels(days, x, y) {
   return picks.map((i, n) => `<text class="axis" x="${x(i)}" y="${y}" text-anchor="${["start", "middle", "end"][n]}">${fmt(days[i], { day: "numeric", month: "short" })}</text>`).join("");
 }
 
+const hatch = (id) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="var(--ink)" stroke-width="2.4"/></pattern>`;
+
+// A reading against the range the rubric accepts: the thick stretch passes.
+function tolerance({ min, max, from, to, value, result, labels }) {
+  const at = (v) => Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100));
+  return `<div class="tolerance ${result}" aria-hidden="true">
+    <i class="ok" style="left:${at(from)}%;width:${at(to) - at(from)}%"></i>
+    <i class="at" style="left:${at(value)}%"></i>
+    ${labels.map((v) => `<span style="left:${at(v)}%">${v}</span>`).join("")}</div>`;
+}
+
 // ------------------------------------------------------------------ chrome
 
 function renderSync() {
   const age = daysBetween(state.latest, today());
   const stale = age > 1;
   el.sync.classList.toggle("stale", stale);
-  el.sync.innerHTML = `<span class="pulse"></span><span>${stale ? "Last synced day" : "Synced through"} <b>${short(state.latest)}</b></span>`
-    + (stale ? `<span class="long">· ${age} days ago</span>` : "");
+  el.sync.innerHTML = stale
+    ? `Last synced ${short(state.latest)}, <b>${age} days ago</b>`
+    : `Synced through <b>${short(state.latest)}</b>`;
+}
+
+function paintVerdict(node, colour) {
+  node.className = `v ${colour ?? ""}`;
+  node.textContent = VERDICT[colour]?.label ?? " ";
 }
 
 function renderWeek() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(state.weekEnd, i - 6));
   const atEnd = sameDay(state.weekEnd, state.latest);
-  el.week.innerHTML = `<button class="nav" type="button" data-shift="-7" aria-label="Previous week">${icon("chevL")}</button>`
-    + days.map((d) => {
-      const current = sameDay(d, state.selected);
-      return `<button class="day" type="button" data-day="${iso(d)}" ${d > state.latest ? "disabled" : ""}
-        ${current ? 'aria-current="date"' : ""} aria-label="${long(d)}">
-        <small>${fmt(d, { weekday: "short" })}</small><b class="num">${d.getDate()}</b>
-        <span class="dot ${lastVerdict.get(iso(d)) ?? ""}" data-dot="${iso(d)}"></span></button>`;
-    }).join("")
-    + `<button class="nav" type="button" data-shift="7" ${atEnd ? "disabled" : ""} aria-label="Next week">${icon("chevR")}</button>`;
+  el.week.innerHTML = `<button class="nav" type="button" data-shift="-7" aria-label="Previous week">${icon("prev")}</button>`
+    + days.map((d) => `<button class="day" type="button" data-day="${iso(d)}" ${d > state.latest ? "disabled" : ""}
+        ${sameDay(d, state.selected) ? 'aria-current="date"' : ""}>
+        <small>${fmt(d, { weekday: "short" })}</small><b>${d.getDate()}</b><span class="v"></span></button>`).join("")
+    + `<button class="nav" type="button" data-shift="7" ${atEnd ? "disabled" : ""} aria-label="Next week">${icon("next")}</button>`;
   for (const d of days) {
-    if (d > state.latest) continue;
-    readiness(d).then((r) => {
-      const dot = el.week.querySelector(`[data-dot="${iso(d)}"]`);
-      if (dot) dot.className = `dot ${r.verdict.colour}`;
-    }).catch(() => {});
+    const node = el.week.querySelector(`[data-day="${iso(d)}"] .v`);
+    paintVerdict(node, lastVerdict.get(iso(d)));
+    if (d <= state.latest) readiness(d).then((r) => paintVerdict(node, r.verdict.colour)).catch(() => {});
   }
 }
 
@@ -284,39 +281,15 @@ el.week.addEventListener("click", (event) => {
   if (day && !day.disabled) selectDay(parse(day.dataset.day));
 });
 
-// -------------------------------------------------------------------- hero
-
-function dialSvg(checks) {
-  const byName = Object.fromEntries(checks.map((c) => [c.name, c]));
-  const cx = 110, cy = 110, r = 84;
-  const at = (deg, radius = r) => {
-    const a = ((deg - 90) * Math.PI) / 180;
-    return [cx + radius * Math.cos(a), cy + radius * Math.sin(a)];
-  };
-  const arc = (a0, a1) => {
-    const [x0, y0] = at(a0);
-    const [x1, y1] = at(a1);
-    return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-  };
-  const parts = CHECK_ORDER.map((name, i) => {
-    const a0 = i * 90 + 8;
-    const a1 = (i + 1) * 90 - 8;
-    const result = byName[name]?.result ?? "missing";
-    const [lx, ly] = at(i * 90 + 45, r + 24);
-    return `<path class="track" d="${arc(a0, a1)}"/>
-      <path class="seg ${result}" d="${arc(a0, a1)}" pathLength="1" style="animation-delay:${120 + i * 110}ms"/>
-      <text class="lbl" x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${lx > cx ? "start" : "end"}">${CHECKS[name].label}</text>`;
-  });
-  return `<svg viewBox="-60 0 340 220" role="img" aria-label="${checks.map((c) => `${CHECKS[c.name]?.label}: ${c.result}`).join(", ")}">${parts.join("")}</svg>`;
-}
+// ----------------------------------------------------------------- verdict
 
 function checkPhrase(name, r) {
   const { sleep, hrv, resting_hr: rhr, last_hard_session: hard } = r;
   switch (name) {
     case "sleep":
-      return sleep.trustworthy ? `sleep scored ${sleep.score}, under 70` : "Garmin flagged last night's sleep as untrustworthy";
+      return sleep.trustworthy ? `sleep scored ${sleep.score}, under ${limits.sleep}` : "Garmin flagged last night's sleep as untrustworthy";
     case "hrv":
-      return `HRV is ${hrv.vs_baseline} its baseline (${hrv.last_night_avg} ms against ${hrv.baseline_low}–${hrv.baseline_high})`;
+      return `HRV is ${hrv.vs_baseline} its baseline (${hrv.last_night_avg} ms against ${hrv.baseline_low}\u2060–\u2060${hrv.baseline_high})`;
     case "resting_hr":
       return `resting HR is ${signed(rhr.delta)} bpm on its 30-day mean`;
     case "recovery":
@@ -326,17 +299,17 @@ function checkPhrase(name, r) {
   }
 }
 
-function heroSentence(r) {
-  const { failed, missing, colour } = r.verdict;
+function verdictSentence(r) {
+  const { failed: failing, missing, colour } = r.verdict;
   const sentences = [];
-  if (failed.length) {
-    sentences.push(upper(listJoin(failed.map((name) => checkPhrase(name, r)))) + ".");
+  if (failing.length) {
+    sentences.push(upper(listJoin(failing.map((name) => checkPhrase(name, r)))) + ".");
   } else if (colour !== "insufficient_data") {
     const passed = CHECK_ORDER.filter((n) => !missing.includes(n)).map((n) => CHECKS[n].noun);
     sentences.push(`${upper(listJoin(passed))} all check out.`);
   }
   if (missing.length) {
-    const names = listJoin(missing.map((n) => CHECKS[n].noun));
+    const names = listJoin(missing.map((n) => CHECKS[n].noun), "or");
     sentences.push(colour === "insufficient_data"
       ? `There's no ${names} to go on, so the rubric won't make a call.`
       : `No ${names} to go on, so the call rests on the other checks.`);
@@ -344,210 +317,232 @@ function heroSentence(r) {
   return sentences.join(" ");
 }
 
-function renderHero(r, day) {
+function renderVerdict(r, day) {
   const meta = VERDICT[r.verdict.colour] ?? VERDICT.insufficient_data;
   state.verdict = r.verdict.colour;
   document.documentElement.dataset.verdict = r.verdict.colour;
-  const when = sameDay(day, state.latest) && sameDay(day, today()) ? "today" : `on ${long(day)}`;
-  el.hero.innerHTML = `
-    <div class="dial">${dialSvg(r.verdict.checks)}
-      <div class="dial-center"><b>${meta.label}</b><small>${esc(r.verdict.based_on ?? "")}</small></div>
-    </div>
-    <div class="hero-copy">
-      <div class="eyebrow">Readiness · ${long(day)}</div>
-      <h1>${meta.title}</h1>
-      <p>${esc(heroSentence(r))}</p>
-      <div class="hero-actions">
-        <span class="action">${icon(meta.icon)} ${meta.action}</span>
-        <button class="cta" type="button" data-as-of="${iso(day)}" data-ask="Why is my readiness ${meta.label.toLowerCase()} ${when}, and what should I do about it?">${icon("sparkle")} Ask the coach why</button>
-      </div>
+  const when = sameDay(day, today()) ? "today" : `on ${long(day)}`;
+  const question = r.verdict.colour === "insufficient_data"
+    ? `What's missing from my readiness ${when}?`
+    : `Why is my readiness ${meta.label.toLowerCase()} ${when}, and what should I do about it?`;
+  el.verdict.innerHTML = `
+    <p class="verdict-day"><b>${meta.label}</b><span>${long(day)}</span><span>${esc(r.verdict.based_on ?? "")}</span></p>
+    <h1>${meta.title}</h1>
+    <div class="verdict-why">
+      <p>${esc(verdictSentence(r))}</p>
+      <p><b>${meta.action}</b></p>
+      <button class="solid" type="button" data-as-of="${iso(day)}" data-ask="${esc(question)}">Ask the coach why</button>
     </div>`;
 }
 
-function checkTile(check, r) {
-  const meta = CHECKS[check.name];
-  let big = "—", unit = "", sub = esc(check.value);
+function checkCell(check, r) {
+  let value = "None", unit = "", sub = esc(upper(check.value)), gauge = "";
+  const { result } = check;
   if (check.name === "sleep" && r.sleep.score != null) {
-    big = r.sleep.score; unit = "score";
-    sub = `${hm(r.sleep.total_min)} asleep${r.sleep.trustworthy ? "" : ` · flagged ${esc(r.sleep.validation ?? "")}`}`;
+    value = r.sleep.score; unit = "score";
+    sub = `${hm(r.sleep.total_min)} asleep${r.sleep.trustworthy ? "" : `, flagged ${esc(r.sleep.validation ?? "")}`}`;
+    gauge = tolerance({ min: 0, max: 100, from: limits.sleep, to: 100, value, result, labels: [limits.sleep] });
   } else if (check.name === "hrv" && r.hrv.last_night_avg != null) {
-    big = r.hrv.last_night_avg; unit = "ms";
-    sub = r.hrv.baseline_low != null
-      ? `${upper(r.hrv.vs_baseline)} baseline ${r.hrv.baseline_low}–${r.hrv.baseline_high}`
-      : "No baseline yet: Garmin needs about three weeks of nights";
+    const { last_night_avg: ms, baseline_low: low, baseline_high: high } = r.hrv;
+    value = ms; unit = "ms";
+    sub = low != null ? `${upper(r.hrv.vs_baseline)} the baseline band` : "No baseline yet: Garmin needs about three weeks of nights";
+    if (low != null) {
+      gauge = tolerance({ min: Math.min(low - 15, ms - 3), max: Math.max(high + 15, ms + 3), from: low, to: high, value: ms, result, labels: [low, high] });
+    }
   } else if (check.name === "resting_hr" && r.resting_hr.delta != null) {
-    big = signed(r.resting_hr.delta); unit = "bpm";
-    sub = `${r.resting_hr.today} today · 30-day mean ${r.resting_hr.mean_30d}`;
+    const { delta } = r.resting_hr;
+    value = signed(delta); unit = "bpm";
+    sub = `${r.resting_hr.today} against a 30-day mean of ${r.resting_hr.mean_30d}`;
+    const min = Math.min(-6, delta - 1);
+    gauge = tolerance({ min, max: Math.max(9, delta + 1), from: min, to: limits.resting_hr, value: delta, result, labels: [0, limits.resting_hr] });
   } else if (check.name === "recovery") {
     const hard = r.last_hard_session;
-    big = hard ? hard.recovery_remaining_hours : 0; unit = "h left";
+    value = hard ? hard.recovery_remaining_hours : 0; unit = "h left";
     sub = hard
-      ? `${activityName(hard.type)} ${Math.round(hard.hours_ago)} h ago${hard.recovery_basis === "assumed" ? " · assumed 24 h window" : ""}`
+      ? `${activityName(hard.type)} ${Math.round(hard.hours_ago)} h ago${hard.recovery_basis === "assumed" ? ", on an assumed 24 h window" : ""}`
       : "No hard session on record";
+    gauge = tolerance({ min: 0, max: Math.max(24, hard?.recovery_time_hours ?? 0), from: 0, to: 0, value, result, labels: [0] });
   }
-  const label = { pass: "Pass", fail: "Fail", missing: "Missing" }[check.result] ?? check.result;
-  return `<div class="check ${check.result}" style="--accent:${meta.accent}">
-    <div class="check-top"><span class="check-name">${icon(meta.icon)}${meta.label}</span><span class="chip ${check.result}">${label}</span></div>
-    <div class="metric"><span class="big num">${big}</span><span class="unit">${unit}</span></div>
-    <div class="sub">${sub}</div>
-    <div class="rule">${esc(upper(check.rule))}</div>
+  const word = { pass: "Pass", fail: "Fail", missing: "Missing" }[result] ?? result;
+  return `<div class="check">
+    <div class="check-top"><h2>${CHECKS[check.name].label}</h2>${status(result, word)}</div>
+    <p class="reading"><b>${value}</b> ${unit}</p>
+    ${gauge || '<div class="tolerance none" aria-hidden="true"></div>'}
+    <p class="sub">${sub}</p>
   </div>`;
 }
 
 function renderChecks(r) {
   const byName = Object.fromEntries(r.verdict.checks.map((c) => [c.name, c]));
-  el.checks.innerHTML = CHECK_ORDER.filter((n) => byName[n]).map((n) => checkTile(byName[n], r)).join("");
+  for (const name of Object.keys(limits)) {
+    const stated = byName[name]?.rule.match(/\d+(\.\d+)?/);
+    if (stated) limits[name] = Number(stated[0]);
+  }
+  el.checks.innerHTML = CHECK_ORDER.filter((n) => byName[n]).map((n) => checkCell(byName[n], r)).join("");
 }
 
-// ------------------------------------------------------------------- cards
+// ---------------------------------------------------------------- sections
 
-const head = (title, iconName, accent, right = "") => `
-  <div class="card-head" style="--accent:${accent}">
-    <div class="card-title"><span class="ic">${icon(iconName)}</span>${title}</div>${right}
-  </div>`;
-// A card's question is about the day on screen, so it carries that date.
-const askBtn = (question, label = "Ask") => `<button class="ask" type="button" data-as-of="${iso(state.selected)}" data-ask="${esc(question)}">${icon("sparkle")}${label}</button>`;
-const failed = (card, title, iconName, accent, error) => {
-  card.innerHTML = head(title, iconName, accent) + `<div class="empty">Couldn't load: ${esc(error.message)}</div>`;
+// A section's question is about the day on screen, so it carries that date.
+const askBtn = (question) => `<button class="ask" type="button" data-as-of="${iso(state.selected)}" data-ask="${esc(question)}" aria-label="Ask the coach: ${esc(question)}">Ask about this</button>`;
+const head = (title, question) => `<header class="head"><h2>${title}</h2>${question ? askBtn(question) : ""}</header>`;
+const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+const note = (text) => `<p class="note">${text}</p>`;
+const failed = (section, title, error) => {
+  section.innerHTML = head(title) + note(`Couldn't load this: ${esc(error.message)}`);
 };
+
+function coreSample(night) {
+  const total = LAYERS.reduce((sum, [key]) => sum + (night[key] || 0), 0) || 1;
+  return `<div class="core ${night.trustworthy ? "" : "doubt"}">${LAYERS.slice().reverse().map(([key, name, fill]) => {
+    const minutes = night[key] || 0;
+    return `<div class="layer" style="flex:${minutes / total} 1 0"><i style="background:${fill}"></i><span><b>${name}</b> ${hm(minutes)}<em>${Math.round((minutes / total) * 100)}%</em></span></div>`;
+  }).join("")}</div>`;
+}
 
 function renderSleep(data, day) {
   const nights = Array.from({ length: 14 }, (_, i) => addDays(day, i - 13));
   const byDate = new Map(data.rows.map((row) => [row.date, row]));
   const night = byDate.get(iso(day));
-  const isLatest = sameDay(day, state.latest);
-  const question = isLatest ? "How did I sleep last night?" : `How did I sleep on the night into ${long(day)}?`;
-  let body;
-  if (!night) {
-    body = `<div class="metric"><span class="big num">—</span></div>
-      <div class="note calm">${icon("info")}<span>No sleep yet for the night of ${short(addDays(day, -1))} into ${short(day)}.
-      If that's last night, it isn't synced: Garmin has it once the phone uploads.</span></div>`;
-  } else {
-    const parts = [["Deep", night.deep_min, "var(--deep)"], ["Light", night.light_min, "var(--light)"], ["REM", night.rem_min, "var(--rem)"], ["Awake", night.awake_min, "var(--awake)"]];
-    const total = parts.reduce((s, p) => s + (p[1] || 0), 0) || 1;
-    const scoreChip = night.sleep_score != null
-      ? `<span class="chip ${night.sleep_score >= 70 ? "pass" : "warn"}">Score ${night.sleep_score}</span>` : "";
-    body = `<div class="metric">${hmBig(night.total_min)}${scoreChip}</div>
-      <div class="window">${icon("moon")}${clock(night.sleep_start)} → ${clock(night.sleep_end)}
-        ${night.avg_spo2 ? `<span>· SpO₂ ${night.avg_spo2}%</span>` : ""}${night.avg_respiration ? `<span>· ${night.avg_respiration} brpm</span>` : ""}</div>
-      ${night.trustworthy ? "" : `<div class="note">${icon("alert")}<span>Garmin flagged this night (${esc(night.validation)}), so readiness counts sleep as a fail rather than trusting the score.</span></div>`}
-      <div class="stagebar">${parts.map(([n, m, c], i) => `<span title="${n}" style="flex:${(m || 0) / total};background:${c};animation-delay:${i * 80}ms"></span>`).join("")}</div>
-      <div class="stages">${parts.map(([n, m, c]) => `<div class="stage"><small><i style="background:${c}"></i>${n}</small><b class="num">${hm(m)}</b><em>${Math.round(((m || 0) / total) * 100)}%</em></div>`).join("")}</div>`;
-  }
-  el.sleep.innerHTML = head("Sleep", "moon", "var(--sleep)", askBtn(question)) + body
-    + `<div class="chart" id="sleepChart"></div>
-       <div class="legend"><span><i style="background:var(--sleep)"></i>Score ≥ 70</span><span><i style="background:color-mix(in srgb,var(--sleep) 40%,transparent)"></i>Under 70</span><span><i style="background:repeating-linear-gradient(135deg,var(--amber) 0 2px,transparent 2px 4px)"></i>Untrustworthy</span></div>`;
+  const question = sameDay(day, state.latest) ? "How did I sleep last night?" : `How did I sleep on the night into ${long(day)}?`;
+  const reading = night
+    ? `<p class="reading"><b>${hm(night.total_min)}</b> asleep</p>
+       ${facts([
+         ["Score", night.sleep_score ?? "None"],
+         ["Slept", `${clock(night.sleep_start)} to ${clock(night.sleep_end)}`],
+         night.avg_spo2 && ["Blood oxygen", `${night.avg_spo2}%`],
+         night.avg_respiration && ["Breathing", `${night.avg_respiration} a minute`],
+       ])}
+       ${night.trustworthy ? "" : note(`Garmin flagged this night (${esc(night.validation)}). Readiness counts it as a fail rather than trusting the score.`)}`
+    : `<p class="reading"><b>No reading</b></p>
+       ${note(`Nothing yet for the night of ${short(addDays(day, -1))} into ${short(day)}. If that's last night, it isn't synced: Garmin has it once the phone uploads.`)}`;
+  el.sleep.innerHTML = head("Sleep", question)
+    + `<div class="sleep-grid">
+        <div class="sleep-night">${night ? coreSample(night) : ""}<div>${reading}</div></div>
+        <div class="sleep-run">
+          <div class="chart" id="sleepChart"></div>
+          <p class="key">${LAYERS.map(([, name, fill]) => `<span><i style="background:${fill}"></i>${name}</span>`).join("")}<span><i class="hatched"></i>Flagged by Garmin</span></p>
+          <p class="key">Each column is a night, deepest sleep at the bottom. The number beneath is its score; under ${limits.sleep} fails.</p>
+        </div>
+      </div>`;
 
   chart($("#sleepChart"), (w) => {
-    const h = 132, top = 8, bottom = 20, left = 24;
-    const values = nights.map((d) => byDate.get(iso(d))?.total_min ?? null);
-    const max = Math.max(9 * 60, ...values.filter((v) => v != null));
-    const y = scale(0, max, h - bottom, top);
+    const h = w > 480 ? 384 : 276, top = 10, floor = 40, left = 26;
+    const depth = (row) => LAYERS.reduce((sum, [key]) => sum + (row[key] || 0), 0);
+    const max = Math.max(9 * 60, ...data.rows.map(depth));
+    const y = scale(0, max, h - floor, top);
     const slot = (w - left) / nights.length;
-    const bw = Math.min(22, slot * 0.62);
+    const bw = Math.min(38, slot * 0.7);
     const x = (i) => left + slot * i + slot / 2;
-    const grid = [4, 8].map((hr) => `<line class="grid-line" x1="${left}" x2="${w}" y1="${y(hr * 60)}" y2="${y(hr * 60)}"/><text class="axis" x="0" y="${y(hr * 60) + 3.5}">${hr}h</text>`).join("");
-    const bars = nights.map((d, i) => {
+    const grid = [4, 8].map((hr) => `<path class="grid-line" d="M${left} ${y(hr * 60)}H${w}"/><text class="axis" x="0" y="${y(hr * 60) + 4}">${hr}h</text>`).join("");
+    const cores = nights.map((d, i) => {
       const row = byDate.get(iso(d));
-      const cx = x(i) - bw / 2;
-      if (!row) return `<rect x="${cx}" y="${h - bottom - 6}" width="${bw}" height="6" rx="3" fill="none" stroke="var(--faint)" stroke-dasharray="2 2"/>`;
-      const yy = y(row.total_min);
-      const sel = sameDay(d, day);
-      const fill = !row.trustworthy ? "url(#hatch)" : row.sleep_score >= 70 ? "var(--sleep)" : "color-mix(in srgb, var(--sleep) 40%, transparent)";
-      return `<rect x="${cx}" y="${yy}" width="${bw}" height="${h - bottom - yy}" rx="${Math.min(6, bw / 2)}" fill="${fill}" opacity="${sel ? 1 : 0.78}" ${sel ? 'stroke="white" stroke-width="1.5"' : ""}/>`;
+      const x0 = x(i) - bw / 2;
+      const chosen = sameDay(d, day);
+      const date = `<text class="axis ${chosen ? "chosen" : ""}" x="${x(i)}" y="${h - 4}" text-anchor="middle">${d.getDate()}</text>`;
+      if (!row || !depth(row)) {
+        return `<path d="M${x0} ${h - floor}h${bw}" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="3 3"/>
+          <text class="axis" x="${x(i)}" y="${h - 22}" text-anchor="middle">–</text>${date}`;
+      }
+      let base = h - floor;
+      const layers = LAYERS.map(([key, , fill]) => {
+        const height = (h - floor) - y(row[key] || 0);
+        base -= height;
+        return height > 0.5 ? `<rect x="${x0}" y="${base}" width="${bw}" height="${Math.max(1, height - 1.5)}" fill="${fill}"/>` : "";
+      }).join("");
+      const doubt = row.trustworthy ? "" : `<rect x="${x0}" y="${base}" width="${bw}" height="${h - floor - base}" fill="url(#doubt)" stroke="var(--ink)" stroke-width="1.5"/>`;
+      const low = row.sleep_score != null && row.sleep_score < limits.sleep;
+      return `<g class="column" style="animation-delay:${i * 30}ms">${row.trustworthy ? layers : `<g opacity="0.35">${layers}</g>`}${doubt}</g>
+        <text class="axis score ${low ? "low" : ""}" x="${x(i)}" y="${h - 22}" text-anchor="middle">${row.sleep_score ?? "–"}</text>${date}
+        ${chosen ? `<path d="M${x0} ${h - floor + 3}h${bw}" stroke="var(--ink)" stroke-width="4"/>` : ""}`;
     }).join("");
     const points = nights.map((d, i) => {
       const row = byDate.get(iso(d));
-      const label = `<small>Night into ${short(d)}</small>`;
+      const into = `<small>Night into ${short(d)}</small>`;
       return {
         x: x(i),
-        y: row ? y(row.total_min) : h - bottom,
-        tip: row
-          ? `<b>${hm(row.total_min)}</b> · score ${row.sleep_score ?? "—"}${row.trustworthy ? "" : ` · <span style="color:var(--amber)">not trustworthy</span>`}${label}`
-          : `<b>No sleep recorded</b>${label}`,
+        y: row ? y(depth(row)) : h - floor,
+        tip: row && depth(row)
+          ? `<b>${hm(row.total_min)} asleep</b>, score ${row.sleep_score ?? "none"}${into}<small>${LAYERS.map(([key, name]) => `${name} ${hm(row[key] || 0)}`).join(", ")}</small>${row.trustworthy ? "" : "<small>Flagged by Garmin: not trusted</small>"}`
+          : `<b>No sleep recorded</b>${into}${row ? `<small>Garmin's reason: ${esc(row.validation)}</small>` : ""}`,
       };
     });
     return {
       height: h,
       points,
-      svg: `<svg width="${w}" height="${h}">
-        <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="color-mix(in srgb, var(--amber) 14%, transparent)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--amber)" stroke-width="2"/></pattern></defs>
-        ${grid}${bars}
-        <line class="guide" y1="${top}" y2="${h - bottom}"/>
-        ${xLabels(nights, x, h - 4)}</svg>`,
+      svg: `<svg width="${w}" height="${h}" role="img" aria-label="Sleep layers for the last 14 nights"><defs>${hatch("doubt")}</defs>${grid}
+        <path class="base-line" d="M${left} ${h - floor}H${w}"/>${cores}</svg>`,
     };
   });
 }
 
-function renderHrv(data, ready, day) {
+function renderHrv(data, day) {
   const days = Array.from({ length: data.days }, (_, i) => addDays(parse(data.as_of), i - data.days + 1));
   const byDate = new Map(data.rows.map((row) => [row.date, row]));
   const last = byDate.get(iso(day));
+  const has = last?.last_night_avg != null;
   const position = data.latest_vs_baseline;
-  const chipClass = { within: "pass", below: "warn", above: "info" }[position] ?? "missing";
-  const chipText = { within: "Within baseline", below: "Below baseline", above: "Above baseline" }[position] ?? "No baseline";
-  const big = last?.last_night_avg != null
-    ? `<span class="big num">${last.last_night_avg}</span><span class="unit">ms</span><span class="chip ${chipClass}">${chipText}</span>`
-    : `<span class="big num">—</span><span class="chip missing">No reading</span>`;
-  const stats = `<div class="stats">
-    <div class="stat"><small>7-day</small><b class="num">${data.mean_7d ?? "—"}<em>ms</em></b></div>
-    <div class="stat"><small>60-day</small><b class="num">${data.mean_60d ?? "—"}<em>ms</em></b></div>
-    <div class="stat"><small>Baseline</small><b class="num">${data.baseline_low != null ? `${data.baseline_low}–${data.baseline_high}` : "—"}</b></div>
-  </div>`;
-  const noBaseline = data.baseline_low == null
-    ? `<div class="note calm">${icon("info")}<span>Garmin needs about three weeks of consecutive nights before it reports an HRV baseline. Until then readiness treats this check as missing, not failed.</span></div>`
-    : "";
-  el.hrv.innerHTML = head("Heart rate variability", "wave", "var(--hrv)", askBtn("What is my HRV trend telling me?"))
-    + `<div class="metric">${big}</div>${stats}${noBaseline}<div class="chart" id="hrvChart"></div>
-    <div class="legend"><span><i style="background:color-mix(in srgb,var(--hrv) 22%,transparent)"></i>Baseline band</span><span><i style="background:var(--hrv)"></i>Within</span><span><i style="background:var(--amber)"></i>Below</span><span><i style="background:var(--light)"></i>Above</span></div>`;
+  const reading = has
+    ? status({ within: "pass", below: "fail", above: "fail" }[position] ?? "missing",
+      { within: "Within baseline", below: "Below baseline", above: "Above baseline" }[position] ?? "No baseline yet")
+    : status("missing", "No reading");
+  el.hrv.innerHTML = head("Heart rate variability", "What is my HRV trend telling me?")
+    + `<p class="reading"><b>${has ? last.last_night_avg : "None"}</b> ${has ? "ms" : ""} ${reading}</p>
+      <div class="chart" id="hrvChart"></div>
+      <p class="key"><span><i style="background:var(--band)"></i>Baseline band</span><span><i class="dot"></i>Inside</span><span><i class="dot out"></i>Outside</span><span><i class="line"></i>7-day average</span></p>
+      ${facts([
+        ["7-day mean", data.mean_7d != null ? `${data.mean_7d} ms` : "None"],
+        ["60-day mean", data.mean_60d != null ? `${data.mean_60d} ms` : "None"],
+        ["Baseline", data.baseline_low != null ? `${data.baseline_low}–${data.baseline_high} ms` : "Not set"],
+      ])}
+      ${data.baseline_low == null ? note("Garmin needs about three weeks of consecutive nights before it reports a baseline. Until then readiness treats this check as missing, not failed.") : ""}`;
 
   chart($("#hrvChart"), (w) => {
-    const h = 150, top = 10, bottom = 20, left = 24, right = 6;
+    const h = 190, top = 10, bottom = 22, left = 26, right = 8;
     const vals = data.rows.flatMap((r) => [r.last_night_avg, r.baseline_low, r.baseline_high, r.weekly_avg]).filter((v) => v != null);
-    const lo = Math.floor((Math.min(...vals, 40) - 4) / 5) * 5;
-    const hi = Math.ceil((Math.max(...vals, 60) + 4) / 5) * 5;
+    if (!vals.length) return { height: h, points: [], svg: note("No HRV in the last 30 days.") };
+    const lo = Math.floor((Math.min(...vals) - 4) / 5) * 5;
+    const hi = Math.ceil((Math.max(...vals) + 4) / 5) * 5;
     const y = scale(lo, hi, h - bottom, top);
-    const x = scale(0, days.length - 1, left + 4, w - right - 4);
+    const x = scale(0, days.length - 1, left + 6, w - right);
     const rows = days.map((d) => byDate.get(iso(d)));
     // The band follows Garmin's baseline night by night, stepping where it moves.
     let band = "";
     let run = [];
     const flush = () => {
       if (run.length) {
-        const upperEdge = run.map(([i, r]) => `${x(i)},${y(r.baseline_high)}`);
-        const lowerEdge = run.slice().reverse().map(([i, r]) => `${x(i)},${y(r.baseline_low)}`);
-        band += `<polygon points="${[...upperEdge, ...lowerEdge].join(" ")}" fill="color-mix(in srgb, var(--hrv) 12%, transparent)" stroke="color-mix(in srgb, var(--hrv) 35%, transparent)" stroke-width="1" stroke-dasharray="3 3"/>`;
+        const half = (x(1) - x(0)) / 2;
+        const edge = (key) => run.flatMap(([i, r]) => [`${x(i) - half},${y(r[key])}`, `${x(i) + half},${y(r[key])}`]);
+        band += `<polygon points="${[...edge("baseline_high"), ...edge("baseline_low").reverse()].join(" ")}" fill="var(--band)"/>`;
       }
       run = [];
     };
     rows.forEach((r, i) => (r?.baseline_low != null ? run.push([i, r]) : flush()));
     flush();
     const weekly = linePath(rows.map((r, i) => (r?.weekly_avg != null ? [x(i), y(r.weekly_avg)] : null)));
-    const grid = niceTicks(lo, hi).map((v) => `<line class="grid-line" x1="${left}" x2="${w}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="0" y="${y(v) + 3.5}">${v}</text>`).join("");
-    const colour = (r) => {
-      if (r.baseline_low == null) return "var(--hrv)";
-      if (r.last_night_avg < r.baseline_low) return "var(--amber)";
-      if (r.last_night_avg > r.baseline_high) return "var(--light)";
-      return "var(--hrv)";
-    };
+    const grid = niceTicks(lo, hi).map((v) => `<path class="grid-line" d="M${left} ${y(v)}H${w}"/><text class="axis" x="0" y="${y(v) + 4}">${v}</text>`).join("");
+    const outside = (r) => r.baseline_low != null && (r.last_night_avg < r.baseline_low || r.last_night_avg > r.baseline_high);
     const dots = rows.map((r, i) => {
-      if (r?.last_night_avg == null) return `<circle cx="${x(i)}" cy="${h - bottom}" r="2" fill="none" stroke="var(--faint)"/>`;
-      const sel = sameDay(days[i], day);
-      return `${sel ? `<circle cx="${x(i)}" cy="${y(r.last_night_avg)}" r="9" fill="${colour(r)}" opacity="0.22"/>` : ""}
-        <circle cx="${x(i)}" cy="${y(r.last_night_avg)}" r="${sel ? 4.6 : 3.3}" fill="${colour(r)}" stroke="var(--bg)" stroke-width="1.5"/>`;
+      if (r?.last_night_avg == null) return `<path d="M${x(i) - 3} ${h - bottom}h6" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="2 2"/>`;
+      const cy = y(r.last_night_avg);
+      const ring = sameDay(days[i], day) ? `<circle cx="${x(i)}" cy="${cy}" r="8.5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` : "";
+      // Outside the band is a diamond as well as a colour.
+      return ring + (outside(r)
+        ? `<path d="M${x(i)} ${cy - 5.5}l5.5 5.5-5.5 5.5-5.5-5.5Z" fill="var(--fail)"/>`
+        : `<circle cx="${x(i)}" cy="${cy}" r="3.6" fill="var(--ink)"/>`);
     }).join("");
     const points = rows.map((r, i) => ({
       x: x(i),
       y: r?.last_night_avg != null ? y(r.last_night_avg) : h - bottom,
       tip: r?.last_night_avg != null
-        ? `<b>${r.last_night_avg} ms</b>${r.baseline_low != null ? ` · band ${r.baseline_low}–${r.baseline_high}` : ""}<small>${short(days[i])}${r.weekly_avg ? ` · 7-day avg ${r.weekly_avg}` : ""}</small>`
+        ? `<b>${r.last_night_avg} ms</b>${r.baseline_low != null ? `, band ${r.baseline_low}–${r.baseline_high}` : ""}<small>${short(days[i])}${r.weekly_avg ? `, 7-day average ${r.weekly_avg}` : ""}</small>`
         : `<b>No HRV reading</b><small>${short(days[i])}</small>`,
     }));
     return {
       height: h,
       points,
-      svg: `<svg width="${w}" height="${h}">${grid}${band}
-        <path d="${weekly}" fill="none" stroke="color-mix(in srgb, var(--hrv) 55%, white)" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+      svg: `<svg width="${w}" height="${h}" role="img" aria-label="Nightly HRV against the baseline band, last 30 days">${band}${grid}
+        <path d="${weekly}" fill="none" stroke="var(--ink-2)" stroke-width="1.5"/>
         <line class="guide" y1="${top}" y2="${h - bottom}"/>${dots}${xLabels(days, x, h - 4)}</svg>`,
     };
   });
@@ -556,137 +551,142 @@ function renderHrv(data, ready, day) {
 function renderRhr(daily, ready, day) {
   const days = Array.from({ length: 30 }, (_, i) => addDays(day, i - 29));
   const byDate = new Map(daily.rows.map((row) => [row.date, row]));
-  const rhr = ready?.resting_hr ?? {};
-  const delta = rhr.delta;
-  const chip = delta == null ? "" : `<span class="chip ${delta <= 3 ? "pass" : "fail"}">${signed(delta)} bpm vs 30-day</span>`;
-  el.rhr.innerHTML = head("Resting heart rate", "heart", "var(--rhr)", askBtn("Is my resting heart rate trending up or down?"))
-    + `<div class="metric"><span class="big num">${rhr.today ?? "—"}</span><span class="unit">bpm</span>${chip}</div>
-       <div class="stats">
-         <div class="stat"><small>30-day mean</small><b class="num">${rhr.mean_30d ?? "—"}<em>bpm</em></b></div>
-         <div class="stat"><small>Lowest 30d</small><b class="num">${Math.min(...daily.rows.map((r) => r.resting_hr).filter(Boolean)) || "—"}<em>bpm</em></b></div>
-         <div class="stat"><small>Rule</small><b class="num">≤ +3<em>bpm</em></b></div>
-       </div>
-       <div class="chart" id="rhrChart"></div>`;
+  const { today: now, mean_30d: mean, delta } = ready?.resting_hr ?? {};
+  const present = daily.rows.map((r) => r.resting_hr).filter((v) => v != null);
+  const verdict = delta == null ? status("missing", "No 30-day mean")
+    : status(delta <= limits.resting_hr ? "pass" : "fail", `${signed(delta)} on the mean`);
+  el.rhr.innerHTML = head("Resting heart rate", "Is my resting heart rate trending up or down?")
+    + `<p class="reading"><b>${now ?? "None"}</b> ${now != null ? "bpm" : ""} ${verdict}</p>
+       <div class="chart" id="rhrChart"></div>
+       <p class="key"><span><i class="dot"></i>Daily reading</span><span><i class="line dashed"></i>30-day mean</span><span><i class="line limit"></i>Limit, +${limits.resting_hr}</span></p>
+       ${facts([
+         ["30-day mean", mean != null ? `${mean} bpm` : "None"],
+         ["Lowest in 30 days", present.length ? `${Math.min(...present)} bpm` : "None"],
+         ["Highest in 30 days", present.length ? `${Math.max(...present)} bpm` : "None"],
+       ])}`;
 
   chart($("#rhrChart"), (w) => {
-    const h = 130, top = 10, bottom = 20, left = 24, right = 6;
+    const h = 190, top = 10, bottom = 22, left = 26, right = 8;
     const vals = days.map((d) => byDate.get(iso(d))?.resting_hr ?? null);
-    const present = vals.filter((v) => v != null);
-    if (!present.length) return { height: h, points: [], svg: `<div class="empty">No resting HR in the last 30 days.</div>` };
-    const lo = Math.min(...present, rhr.mean_30d ?? Infinity) - 3;
-    const hi = Math.max(...present, rhr.mean_30d ?? -Infinity) + 3;
+    if (!present.length) return { height: h, points: [], svg: note("No resting heart rate in the last 30 days.") };
+    const limit = mean != null ? mean + limits.resting_hr : null;
+    const lo = Math.floor(Math.min(...present, mean ?? Infinity) - 2);
+    const hi = Math.ceil(Math.max(...present, limit ?? -Infinity) + 2);
     const y = scale(lo, hi, h - bottom, top);
-    const x = scale(0, days.length - 1, left + 4, w - right - 4);
-    const pts = vals.map((v, i) => (v == null ? null : [x(i), y(v)]));
-    const line = linePath(pts);
-    const firstIdx = vals.findIndex((v) => v != null);
-    const lastIdx = vals.length - 1 - [...vals].reverse().findIndex((v) => v != null);
-    const area = `${linePath(pts.map((p) => p))} L${x(lastIdx)} ${h - bottom} L${x(firstIdx)} ${h - bottom} Z`;
-    const mean = rhr.mean_30d != null
-      ? `<line x1="${left}" x2="${w}" y1="${y(rhr.mean_30d)}" y2="${y(rhr.mean_30d)}" stroke="var(--muted)" stroke-dasharray="4 4" stroke-width="1"/>
-         <line x1="${left}" x2="${w}" y1="${y(rhr.mean_30d + 3)}" y2="${y(rhr.mean_30d + 3)}" stroke="color-mix(in srgb, var(--red) 55%, transparent)" stroke-dasharray="2 4" stroke-width="1"/>
-         <text class="axis" x="${w}" y="${y(rhr.mean_30d + 3) - 4}" text-anchor="end">+3 limit</text>` : "";
-    const grid = niceTicks(Math.ceil(lo), Math.floor(hi)).map((v) => `<text class="axis" x="0" y="${y(v) + 3.5}">${v}</text>`).join("");
-    const lastV = vals[lastIdx];
-    const points = vals.map((v, i) => ({
-      x: x(i),
-      y: v != null ? y(v) : h - bottom,
-      tip: v != null ? `<b>${v} bpm</b><small>${short(days[i])}</small>` : `<b>No reading</b><small>${short(days[i])}</small>`,
-    }));
+    const x = scale(0, days.length - 1, left + 6, w - right);
+    const line = linePath(vals.map((v, i) => (v == null ? null : [x(i), y(v)])));
+    const rules = limit != null
+      ? `<path d="M${left} ${y(mean)}H${w}" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="5 4"/>
+         <path d="M${left} ${y(limit)}H${w}" stroke="var(--fail)" stroke-width="2"/>` : "";
+    const grid = niceTicks(lo, hi).map((v) => `<path class="grid-line" d="M${left} ${y(v)}H${w}"/><text class="axis" x="0" y="${y(v) + 4}">${v}</text>`).join("");
+    const dots = vals.map((v, i) => {
+      if (v == null) return `<path d="M${x(i) - 3} ${h - bottom}h6" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="2 2"/>`;
+      const chosen = sameDay(days[i], day);
+      return `${chosen ? `<circle cx="${x(i)}" cy="${y(v)}" r="8.5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` : ""}<circle cx="${x(i)}" cy="${y(v)}" r="${chosen ? 3.6 : 2.6}" fill="var(--ink)"/>`;
+    }).join("");
     return {
       height: h,
-      points,
-      svg: `<svg width="${w}" height="${h}">
-        <defs><linearGradient id="rhrFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--rhr)" stop-opacity="0.28"/><stop offset="1" stop-color="var(--rhr)" stop-opacity="0"/></linearGradient></defs>
-        ${grid}${mean}
-        <path d="${area}" fill="url(#rhrFill)"/>
-        <path d="${line}" fill="none" stroke="var(--rhr)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <line class="guide" y1="${top}" y2="${h - bottom}"/>
-        ${lastV != null && lastIdx === vals.length - 1 ? `<circle cx="${x(lastIdx)}" cy="${y(lastV)}" r="8" fill="var(--rhr)" opacity="0.2"/><circle cx="${x(lastIdx)}" cy="${y(lastV)}" r="4" fill="var(--rhr)" stroke="var(--bg)" stroke-width="1.5"/>` : ""}
-        ${xLabels(days, x, h - 4)}</svg>`,
+      points: vals.map((v, i) => ({
+        x: x(i),
+        y: v != null ? y(v) : h - bottom,
+        tip: `<b>${v != null ? `${v} bpm` : "No reading"}</b><small>${short(days[i])}</small>`,
+      })),
+      svg: `<svg width="${w}" height="${h}" role="img" aria-label="Resting heart rate against its 30-day mean">${grid}${rules}
+        <path d="${line}" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
+        <line class="guide" y1="${top}" y2="${h - bottom}"/>${dots}${xLabels(days, x, h - 4)}</svg>`,
     };
   });
 }
 
-function renderDay(daily, day) {
+function renderBody(daily, day) {
   const row = daily.rows.find((r) => r.date === iso(day));
-  const title = sameDay(day, state.latest) ? "Today's body" : "That day's body";
-  const ask = askBtn("How have my body battery and stress looked this week?");
+  const title = head("Body battery and movement", "How have my body battery and stress looked this week?");
   if (!row) {
-    el.day.innerHTML = head(title, "battery", "var(--battery)", ask) + `<div class="empty">No daily metrics for ${short(day)}.</div>`;
+    el.body.innerHTML = title + note(`No daily metrics for ${short(day)}.`);
     return;
   }
-  const hiB = row.body_battery_high, loB = row.body_battery_low;
-  const battery = hiB != null
-    ? `<div class="battery"><div class="battery-track"><div class="battery-fill" style="left:${loB ?? 0}%;width:${hiB - (loB ?? 0)}%"></div></div>
-         <div class="battery-scale"><span>0</span><span>Body battery range ${loB ?? "—"} → ${hiB}</span><span>100</span></div></div>` : "";
-  el.day.innerHTML = head(title, "battery", "var(--battery)", ask)
-    + `<div class="metric"><span class="big num">${hiB ?? "—"}</span><span class="unit">peak body battery</span></div>${battery}
-       <div class="stats">
-         <div class="stat"><small>Steps</small><b class="num">${thousands(row.steps)}</b></div>
-         <div class="stat"><small>Intensity</small><b class="num">${row.intensity_minutes ?? "—"}<em>min</em></b></div>
-         <div class="stat"><small>Avg stress</small><b class="num">${row.avg_stress ?? "—"}</b></div>
-         <div class="stat"><small>Active</small><b class="num">${thousands(row.active_calories)}<em>kcal</em></b></div>
-         <div class="stat"><small>Min HR</small><b class="num">${row.min_hr ?? "—"}<em>bpm</em></b></div>
-         <div class="stat"><small>Max HR</small><b class="num">${row.max_hr ?? "—"}<em>bpm</em></b></div>
-       </div>`;
+  const { body_battery_high: high, body_battery_low: low } = row;
+  el.body.innerHTML = title
+    + (high != null
+      ? `<p class="reading"><b>${low ?? 0} to ${high}</b> of 100</p>
+         <div class="range" aria-hidden="true"><i style="left:${low ?? 0}%;width:${high - (low ?? 0)}%"></i></div>`
+      : `<p class="reading"><b>No reading</b></p>`)
+    + facts([
+      ["Steps", thousands(row.steps)],
+      ["Intensity minutes", row.intensity_minutes ?? "None"],
+      ["Average stress", row.avg_stress ?? "None"],
+      ["Active calories", row.active_calories != null ? `${thousands(row.active_calories)} kcal` : "None"],
+      ["Heart rate range", row.min_hr != null ? `${row.min_hr}–${row.max_hr} bpm` : "None"],
+    ]);
 }
 
 function renderSessions(acts, journal, day) {
+  state.lastSessions = [acts, journal, day];
   const days = Array.from({ length: 14 }, (_, i) => addDays(day, i - 13));
-  const rpeBySession = new Map();
+  const efforts = new Map();
   for (const entry of journal?.rows ?? []) {
-    if (entry.kind === "rpe" && entry.activity_id != null) rpeBySession.set(entry.activity_id, entry);
+    if (entry.kind === "rpe" && entry.activity_id != null) efforts.set(entry.activity_id, entry);
   }
-  const rpeFor = (s) => (s.parts ?? [s.activity_id]).map((id) => rpeBySession.get(id)).find(Boolean);
-  const group = (sessions) => {
-    const map = new Map();
-    for (const s of sessions) {
-      const key = s.start_time.slice(0, 10);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(s);
-    }
-    return map;
-  };
-  const all = group(acts.rows);
+  const effortFor = (s) => (s.parts ?? [s.activity_id]).map((id) => efforts.get(id)).find(Boolean);
+  const byDay = Map.groupBy ? Map.groupBy(acts.rows, (s) => s.start_time.slice(0, 10)) : acts.rows.reduce((map, s) => {
+    const key = s.start_time.slice(0, 10);
+    return map.set(key, [...(map.get(key) ?? []), s]);
+  }, new Map());
   const newest = acts.rows.slice().sort((a, b) => b.start_time.localeCompare(a.start_time));
   const hidden = state.allSessions ? 0 : Math.max(0, newest.length - SESSIONS_SHOWN);
-  const byDay = group(newest.slice(0, newest.length - hidden).reverse());
-  state.lastSessions = [acts, journal, day];
-  const bars = days.map((d) => {
-    const list = all.get(iso(d)) ?? [];
-    const cls = list.some((s) => s.hard_session) ? "hard" : list.length ? "easy" : "";
-    const height = cls === "hard" ? 100 : cls === "easy" ? 55 : 22;
-    return `<span class="${cls}" style="height:${height}%" title="${short(d)}: ${list.length ? list.map((s) => activityName(s.type)).join(", ") : "rest"}"></span>`;
+
+  const rows = newest.slice(0, newest.length - hidden).map((s) => {
+    const effort = effortFor(s);
+    const cell = (label, value) => `<td data-label="${label}" ${value ? "" : 'class="blank"'}>${value || ""}</td>`;
+    return `<tr class="${s.hard_session ? "hard" : ""}">
+      <th scope="row">${esc(activityName(s.type))}${s.hard_session ? '<span class="tag">Hard</span>' : ""}
+        ${s.parts?.length > 1 ? `<small>Saved in ${s.parts.length} parts</small>` : ""}</th>
+      ${cell("When", `${short(parse(s.start_time))}, ${clock(s.start_time)}`)}
+      ${cell("Time", `${Math.round(s.duration_min)} min`)}
+      ${cell("Distance", s.distance_km > 0.2 ? `${s.distance_km.toFixed(1)} km` : "")}
+      ${cell("Avg HR", s.avg_hr ? `${s.avg_hr} bpm` : "")}
+      ${cell("Training effect", s.aerobic_te != null ? s.aerobic_te.toFixed(1) : "")}
+      ${cell("Recovery", s.hard_session && s.recovery_time_hours ? `${s.recovery_time_hours} h` : "")}
+      ${cell("Effort", effort ? `${effort.value}/10${effort.session_load ? `, load ${effort.session_load}` : ""}` : "")}</tr>`;
   }).join("");
-  const right = `<div style="display:flex;align-items:center;gap:12px"><div class="hardbar" aria-hidden="true">${bars}</div>${askBtn("How has my training load looked over the last two weeks?")}</div>`;
-  const label = (d) => (sameDay(d, state.latest) ? "Latest day · " : "") + long(d);
-  const groups = [...byDay.keys()].sort().reverse().map((key) => {
-    const rows = byDay.get(key).map((s) => {
-      const rpe = rpeFor(s);
-      const meta = [clock(s.start_time), `${Math.round(s.duration_min)} min`];
-      if (s.distance_km > 0.2) meta.push(`${s.distance_km.toFixed(1)} km`);
-      if (s.avg_hr) meta.push(`avg ${s.avg_hr} bpm`);
-      const tags = [
-        s.hard_session ? '<span class="chip warn">Hard</span>' : '<span class="chip missing">Easy</span>',
-        s.aerobic_te != null ? `<span class="load-pill">TE <b class="num">${s.aerobic_te}</b></span>` : "",
-        s.hard_session && s.recovery_time_hours ? `<span class="load-pill"><b class="num">${s.recovery_time_hours}</b> h recovery</span>` : "",
-        rpe ? `<span class="load-pill">RPE <b class="num">${rpe.value}</b>${rpe.session_load ? ` · load <b class="num">${rpe.session_load}</b>` : ""}</span>` : "",
-        s.parts?.length > 1 ? `<span class="chip info">Saved in ${s.parts.length} parts</span>` : "",
-      ].join("");
-      return `<div class="session ${s.hard_session ? "hard" : ""}">
-        <div class="tile">${icon(activityIcon(s.type))}</div>
-        <div class="what"><b>${esc(activityName(s.type))}</b><small class="num">${meta.join(" · ")}</small></div>
-        <div class="tags">${tags}</div></div>`;
-    }).join("");
-    return `<div class="day-group"><h3>${label(parse(key))}</h3>${rows}</div>`;
-  }).join("");
-  const summary = `${acts.hard_session_count} hard of ${acts.count} · last 14 days`;
-  el.sessions.innerHTML = head("Sessions", "bolt", "var(--load)", right)
-    + `<div class="card-sub" style="margin:-6px 0 14px">${summary}</div>`
-    + (groups ? `<div class="days">${groups}</div>` : `<div class="empty">No sessions recorded in the last 14 days.</div>`)
-    + (hidden || state.allSessions && newest.length > SESSIONS_SHOWN
+
+  el.sessions.innerHTML = head("Sessions", "How has my training load looked over the last two weeks?")
+    + `<p class="reading"><b>${acts.hard_session_count}</b> hard of ${acts.count} in 14 days</p>`
+    + (rows
+      ? `<div class="chart" id="loadChart"></div>
+         <p class="key"><span><i style="background:var(--ink)"></i>Hard session, minutes</span><span><i style="background:var(--easy)"></i>Easy</span></p>
+         <table class="log"><thead><tr><th scope="col">Session</th><th scope="col">When</th><th scope="col">Time</th><th scope="col">Distance</th><th scope="col">Avg HR</th><th scope="col">Training effect</th><th scope="col">Recovery</th><th scope="col">Effort</th></tr></thead><tbody>${rows}</tbody></table>`
+      : note("No sessions recorded in the last 14 days."))
+    + (newest.length > SESSIONS_SHOWN
       ? `<button class="more" type="button" data-sessions-toggle>${hidden ? `Show ${hidden} earlier session${hidden > 1 ? "s" : ""}` : "Show fewer"}</button>` : "");
+
+  if (!rows) return;
+  chart($("#loadChart"), (w) => {
+    const h = 104, top = 8, bottom = 20, left = 26;
+    const minutes = (list, hard) => list.filter((s) => Boolean(s.hard_session) === hard).reduce((sum, s) => sum + s.duration_min, 0);
+    const lists = days.map((d) => byDay.get(iso(d)) ?? []);
+    const max = Math.max(60, ...lists.map((l) => minutes(l, true) + minutes(l, false)));
+    const y = scale(0, max, h - bottom, top);
+    const slot = (w - left) / days.length;
+    const bw = Math.min(38, slot * 0.7);
+    const x = (i) => left + slot * i + slot / 2;
+    const bars = lists.map((list, i) => {
+      const hard = (h - bottom) - y(minutes(list, true));
+      const easy = (h - bottom) - y(minutes(list, false));
+      const bar = (from, height, fill) => (height ? `<rect x="${x(i) - bw / 2}" y="${h - bottom - from - height}" width="${bw}" height="${Math.max(1, height - 1.5)}" fill="${fill}"/>` : "");
+      return bar(0, hard, "var(--ink)") + bar(hard, easy, "var(--easy)")
+        + `<text class="axis ${sameDay(days[i], day) ? "chosen" : ""}" x="${x(i)}" y="${h - 4}" text-anchor="middle">${days[i].getDate()}</text>`;
+    }).join("");
+    return {
+      height: h,
+      points: lists.map((list, i) => ({
+        x: x(i),
+        y: y(minutes(list, true) + minutes(list, false)),
+        tip: `<b>${list.length ? list.map((s) => `${esc(activityName(s.type))}, ${Math.round(s.duration_min)} min${s.hard_session ? " (hard)" : ""}`).join("<br>") : "No session"}</b><small>${short(days[i])}</small>`,
+      })),
+      svg: `<svg width="${w}" height="${h}" role="img" aria-label="Training minutes for the last 14 days"><path class="grid-line" d="M${left} ${y(60)}H${w}"/><text class="axis" x="0" y="${y(60) + 4}">1h</text><path class="base-line" d="M${left} ${h - bottom}H${w}"/>${bars}</svg>`,
+    };
+  });
 }
 
 el.sessions.addEventListener("click", (event) => {
@@ -695,30 +695,18 @@ el.sessions.addEventListener("click", (event) => {
   renderSessions(...state.lastSessions);
 });
 
-function renderJournal(journal, day) {
-  const prompts = `<div class="starters" style="margin-top:12px">
-      <button class="starter log" type="button" data-prefill="That session was a 7 out of 10">${icon("pencil")}That session was a 7 out of 10</button>
-      <button class="starter log" type="button" data-prefill="Soreness this morning is 3 out of 10">${icon("pencil")}Soreness this morning is 3 out of 10</button>
-    </div>`;
-  const rows = (journal.rows ?? []).slice().reverse().slice(0, 8);
-  const head_ = head("Journal", "book", "var(--rem)", `<span class="card-sub">What the watch can't see</span>`);
-  if (!rows.length) {
-    el.journal.innerHTML = head_ + `<div class="empty" style="padding-top:4px">Nothing logged in the last 14 days. Effort, soreness, illness and alcohol are invisible to the watch: tell the coach and it logs them.</div>${prompts}`;
-    return;
-  }
-  el.journal.innerHTML = head_ + `<div class="entries">${rows.map((e) => {
-    const k = KINDS[e.kind] ?? KINDS.note;
-    let value = "";
-    if (k.max && e.value != null) {
-      value = `<span class="scale" title="${e.value} of ${k.max}">${Array.from({ length: k.max }, (_, i) => `<i class="${i < e.value ? "on" : ""}"></i>`).join("")}</span>`;
-    }
-    const amount = k.unit && e.value != null ? `${e.value} ${k.unit[e.value === 1 ? 0 : 1]}` : k.max && e.value != null ? `${e.value}/${k.max}` : "";
-    const detail = [amount, e.session_load ? `load ${e.session_load}` : "", e.note ? esc(e.note) : ""].filter(Boolean).join(" · ");
-    return `<div class="entry" style="--c:${k.c}">
-      <span class="glyph">${k.glyph}</span>
-      <div><b>${k.label}</b><small>${detail || "&nbsp;"}</small></div>
-      <div style="display:grid;justify-items:end;gap:4px">${value}<time>${short(parse(e.date))}</time></div></div>`;
-  }).join("")}</div>`;
+function renderJournal(journal) {
+  const rows = journal.rows.slice().reverse().slice(0, 8);
+  const entries = rows.map((e) => {
+    const kind = KINDS[e.kind] ?? KINDS.note;
+    const amount = e.value == null ? "" : kind.unit ? `${e.value} ${kind.unit[e.value === 1 ? 0 : 1]}` : kind.max ? `${e.value}/${kind.max}` : e.value;
+    const detail = [amount, e.session_load && `load ${e.session_load}`].filter(Boolean).join(", ");
+    return `<li><time>${fmt(parse(e.date), { day: "numeric", month: "short" })}</time><div><b>${kind.label}</b> ${detail}${e.note ? `<q>${esc(e.note)}</q>` : ""}</div></li>`;
+  }).join("");
+  el.journal.innerHTML = head("Journal")
+    + (rows.length ? `<ol class="entries">${entries}</ol>`
+      : note("Nothing logged in the last 14 days. Tell the coach how hard a session felt, or how sore you are, and it writes it down here."))
+    + `<button class="more" type="button" data-prefill="Soreness this morning is ">Log something</button>`;
 }
 
 function cleanGap(text) {
@@ -731,31 +719,22 @@ function cleanGap(text) {
 }
 
 function renderGaps(lists) {
-  const seen = new Set();
-  const items = lists.flat().map(cleanGap).filter((g) => !seen.has(g) && seen.add(g));
-  const always = "Effort, soreness, illness and alcohol stay invisible unless you log them.";
-  el.gaps.innerHTML = head("What the data can't see", "eye", "var(--muted)", `<span class="card-sub">${items.length ? `${items.length} gap${items.length > 1 ? "s" : ""}` : "No gaps"}</span>`)
-    + `<ul class="gaps">${(items.length ? items : ["Every input the rubric needs was recorded for this day."]).concat(always)
-      .map((g) => `<li>${icon(g === always ? "book" : items.length ? "alert" : "info")}<span>${esc(g)}</span></li>`).join("")}</ul>`;
+  const items = [...new Set(lists.flat().map(cleanGap))];
+  el.gaps.innerHTML = head("What the data can't see")
+    + `<ul class="gaps">${(items.length ? items : ["Every input the rubric needs was recorded for this day."])
+      .concat("Effort, soreness, illness and alcohol stay invisible unless you log them.")
+      .map((g) => `<li>${esc(g)}</li>`).join("")}</ul>`;
 }
 
 // -------------------------------------------------------------------- load
-
-function skeletons() {
-  const block = (h, w = "100%") => `<div class="skel" style="height:${h}px;width:${w}"></div>`;
-  el.hero.innerHTML = `<div class="skel" style="width:200px;height:200px;border-radius:50%"></div><div style="display:grid;gap:12px">${block(14, "40%")}${block(44, "75%")}${block(16, "90%")}${block(16, "60%")}</div>`;
-  el.checks.innerHTML = Array.from({ length: 4 }, () => `<div class="check">${block(14, "50%")}${block(30, "40%")}${block(12, "80%")}</div>`).join("");
-  for (const card of [el.sleep, el.hrv, el.rhr, el.day, el.sessions, el.journal, el.gaps]) {
-    card.innerHTML = `<div style="display:grid;gap:14px">${block(14, "30%")}${block(40, "45%")}${block(110)}</div>`;
-  }
-}
 
 async function selectDay(day) {
   const first = state.selected == null;
   state.selected = day;
   const token = ++state.token;
   renderWeek();
-  if (first) skeletons();
+  if (first) el.verdict.innerHTML = `<p class="verdict-day"><span>${long(day)}</span></p><h1>Reading the log</h1>`;
+  el.board.classList.toggle("settling", first);
   el.board.classList.add("loading");
   const d = iso(day);
   const from = (n) => iso(addDays(day, -n));
@@ -772,23 +751,25 @@ async function selectDay(day) {
   const ok = (p) => (p.status === "fulfilled" ? p.value : null);
 
   if (ready.status === "fulfilled") {
-    renderHero(ready.value, day);
-    renderChecks(ready.value);
+    renderChecks(ready.value); // first: it reads the limits the rest draw
+    renderVerdict(ready.value, day);
   } else {
-    el.hero.innerHTML = `<div class="hero-copy"><div class="eyebrow">Readiness</div><h1>Couldn't load readiness</h1><p>${esc(ready.reason.message)}</p></div>`;
+    state.verdict = null;
+    document.documentElement.dataset.verdict = "insufficient_data";
+    el.verdict.innerHTML = `<p class="verdict-day"><span>${long(day)}</span></p><h1>Couldn't load readiness</h1><div class="verdict-why"><p>${esc(ready.reason.message)}</p></div>`;
     el.checks.innerHTML = "";
   }
-  sleep.status === "fulfilled" ? renderSleep(sleep.value, day) : failed(el.sleep, "Sleep", "moon", "var(--sleep)", sleep.reason);
-  hrv.status === "fulfilled" ? renderHrv(hrv.value, ok(ready), day) : failed(el.hrv, "Heart rate variability", "wave", "var(--hrv)", hrv.reason);
+  sleep.status === "fulfilled" ? renderSleep(sleep.value, day) : failed(el.sleep, "Sleep", sleep.reason);
+  hrv.status === "fulfilled" ? renderHrv(hrv.value, day) : failed(el.hrv, "Heart rate variability", hrv.reason);
   if (daily.status === "fulfilled") {
     renderRhr(daily.value, ok(ready), day);
-    renderDay(daily.value, day);
+    renderBody(daily.value, day);
   } else {
-    failed(el.rhr, "Resting heart rate", "heart", "var(--rhr)", daily.reason);
-    failed(el.day, "Body", "battery", "var(--battery)", daily.reason);
+    failed(el.rhr, "Resting heart rate", daily.reason);
+    failed(el.body, "Body battery and movement", daily.reason);
   }
-  acts.status === "fulfilled" ? renderSessions(acts.value, ok(journal), day) : failed(el.sessions, "Sessions", "bolt", "var(--load)", acts.reason);
-  journal.status === "fulfilled" ? renderJournal(journal.value, day) : failed(el.journal, "Journal", "book", "var(--rem)", journal.reason);
+  acts.status === "fulfilled" ? renderSessions(acts.value, ok(journal), day) : failed(el.sessions, "Sessions", acts.reason);
+  journal.status === "fulfilled" ? renderJournal(journal.value) : failed(el.journal, "Journal", journal.reason);
   renderGaps([ok(ready)?.data_gaps ?? [], ok(sleep)?.data_gaps ?? [], ok(hrv)?.data_gaps?.slice(-3) ?? []]);
   if (!coach.messages.length) renderThread();
 }
@@ -874,14 +855,13 @@ function starters() {
   const asks = ["Should I train hard today?", why, "How did I sleep last night?", "Is my HRV trending up or down?"];
   // Only the readiness question is about the day on screen; the rest mean today.
   const asOf = (q) => (q === why && state.selected ? `data-as-of="${iso(state.selected)}"` : "");
-  return `<div class="starters">${asks.map((q) => `<button class="starter" type="button" ${asOf(q)} data-ask="${esc(q)}">${icon("sparkle")}${esc(q)}</button>`).join("")}
-    <button class="starter log" type="button" data-prefill="That session was a ">${icon("pencil")}Log how hard a session felt</button></div>`;
+  return `${asks.map((q) => `<button class="starter" type="button" ${asOf(q)} data-ask="${esc(q)}">${esc(q)}</button>`).join("")}
+    <button class="starter" type="button" data-prefill="That session was a ">Log how hard a session felt</button>`;
 }
 
 function renderThread() {
   if (!coach.messages.length) {
     thread.innerHTML = `<div class="welcome">
-      <h2>Ask about your training, sleep or recovery.</h2>
       <p>The coach reads the same numbers as this page, cites them, and says when the watch didn't record something.</p>
       ${starters()}</div>`;
     return;
@@ -889,13 +869,12 @@ function renderThread() {
   thread.innerHTML = coach.messages.map((m, i) => {
     if (m.role === "user") {
       const about = m.asOf && m.asOf !== iso(today()) ? `<small>About ${short(parse(m.asOf))}</small>` : "";
-      return `<div class="msg user">${esc(m.text)}${about}</div>`;
+      return `<div class="q">${esc(m.text)}${about}</div>`;
     }
     if (m.error) {
-      return `<div class="msg bot error"><span class="orb"></span><div class="body"><p>${esc(m.error)}</p>
-        <button class="retry" type="button" data-retry="${i}">Try again</button></div></div>`;
+      return `<div class="a error"><p>${esc(m.error)}</p><button class="plain" type="button" data-retry="${i}">Try again</button></div>`;
     }
-    return `<div class="msg bot"><span class="orb"></span><div class="body">${md(m.text)}</div></div>`;
+    return `<div class="a">${md(m.text)}</div>`;
   }).join("");
   thread.scrollTop = thread.scrollHeight;
 }
@@ -912,12 +891,11 @@ async function send(text, asOf) {
 
   const started = Date.now();
   const pending = document.createElement("div");
-  pending.className = "msg bot";
-  pending.innerHTML = `<span class="orb busy"></span><div class="thinking"><span class="shine">Reading your data</span><time>0s</time></div>`;
+  pending.className = "a waiting";
+  pending.innerHTML = "Reading your data, <time>0</time> s";
   thread.append(pending);
   thread.scrollTop = thread.scrollHeight;
-  document.querySelectorAll(".coach-head .orb, .coach-fab .orb").forEach((o) => o.classList.add("busy"));
-  const timer = setInterval(() => { $("time", pending).textContent = `${Math.round((Date.now() - started) / 1000)}s`; }, 1000);
+  const timer = setInterval(() => { $("time", pending).textContent = Math.round((Date.now() - started) / 1000); }, 1000);
 
   try {
     const res = await fetch("chat", {
@@ -933,7 +911,6 @@ async function send(text, asOf) {
   } finally {
     clearInterval(timer);
     coach.busy = false;
-    document.querySelectorAll(".orb.busy").forEach((o) => o.classList.remove("busy"));
     save();
     renderThread();
     updateSend();
@@ -951,7 +928,7 @@ async function refreshJournal() {
       api("tools/list_activities", { start_date: iso(addDays(day, -13)), end_date: iso(day) }),
     ]);
     if (token !== state.token) return;
-    renderJournal(journal, day);
+    renderJournal(journal);
     renderSessions(acts, journal, day);
   } catch { /* the board keeps what it had */ }
 }
@@ -970,9 +947,7 @@ function closeCoach() {
 }
 
 function wireCoach() {
-  $("#newChat").innerHTML = icon("compose");
-  $("#coachClose").innerHTML = icon("x");
-  sendBtn.innerHTML = icon("arrowUp");
+  $("#coachClose").innerHTML = icon("close");
   $("#composer").addEventListener("submit", (event) => { event.preventDefault(); send(input.value); });
   input.addEventListener("input", () => { autosize(); updateSend(); });
   input.addEventListener("keydown", (event) => {

@@ -26,6 +26,15 @@ def test_the_browser_rechecks_the_pages_files_on_every_load(client):
     assert again.headers["cache-control"] == "no-cache"
 
 
+def test_the_page_makes_no_outside_request(client):
+    """Health data stays on this machine, so its fonts and scripts come from here too."""
+    for path in ("/", "/styles.css", "/app.js"):
+        text = client.get(path).text.replace("http://www.w3.org/2000/svg", "")
+        assert "http://" not in text and "https://" not in text, path
+    assert client.get("/fonts/besley.woff2").status_code == 200
+    assert client.get("/fonts/archivo.woff2").status_code == 200
+
+
 def test_tool_routes_still_win_over_the_static_mount(client):
     assert client.get("/health").json()["status"] == "ok"
 
