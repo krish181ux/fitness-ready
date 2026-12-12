@@ -124,6 +124,7 @@ def health(conn: duckdb.DuckDBPyConnection = Depends(get_conn)) -> dict[str, Any
         "db": str(db_path()),
         "rows": counts,
         "latest_date": latest.isoformat() if latest else None,
+        "sources": queries.data_sources(conn),
     }
 
 
