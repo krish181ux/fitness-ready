@@ -5,27 +5,44 @@
 n8n calls these with HTTP Request tool nodes. There is deliberately no
 free-form SQL endpoint in Phase 1 (SPEC §11 open decision 1): named tools make
 "which tool answered" visible in every trace, and raw data stays behind a guardrail.
+
+The same server hosts the dashboard (web/, at /), which reads these same tools,
+and /chat, which forwards the dashboard's chat box to the n8n agent. The agent
+never calls /chat.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from datetime import date, timedelta
 from typing import Any
 
 import duckdb
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from db import connect, db_path
+from db import REPO_ROOT, connect, db_path
 from tools import derived, journal, queries
 from tools.derived import MAX_RANGE_DAYS
 
 # Retries for a request that lands while the loader is checkpointing the file.
 OPEN_ATTEMPTS = 3
 OPEN_RETRY_DELAY_S = 0.5
+
+WEB_DIR = REPO_ROOT / "web"
+# The chat trigger's production webhook in n8n/workflow_agent.json. It answers
+# only while the trigger is public and the workflow is active.
+N8N_CHAT_URL = os.environ.get(
+    "N8N_CHAT_URL", "http://localhost:5678/webhook/58bfab99-ed26-4afa-8390-ed2a62c516a0/chat")
+# Above the LiteLLM node's own 180 s timeout, so n8n's answer arrives first.
+CHAT_TIMEOUT_S = 200
 
 
 def get_conn() -> Iterator[duckdb.DuckDBPyConnection]:
@@ -61,6 +78,14 @@ app = FastAPI(
     version="0.1.0",
     summary="Named, read-only tools over a Garmin-derived DuckDB.",
 )
+
+# Loopback keeps the network out, but not a web page that rebinds its own
+# domain to 127.0.0.1 and then reads health data from here. Answer only to the
+# names this server is really reached by: the browser on this machine, n8n on
+# the compose network ("tools"), and Starlette's TestClient ("testserver").
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
+    "TOOLS_ALLOWED_HOSTS", "localhost,127.0.0.1,tools,testserver").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 
 def _validate_range(start_date: date, end_date: date) -> None:
@@ -242,6 +267,64 @@ def get_journal(
                for day in linked_days for s in _sessions_on(wearable, day)}
     journal.add_session_load(result["rows"], minutes)
     return result
+
+
+# ---------------------------------------------------------------- dashboard
+# Error bodies here are read by a person in the chat panel, not by the agent.
+
+class ChatTurn(BaseModel):
+    session_id: str = Field(min_length=1, max_length=100)
+    message: str = Field(min_length=1, max_length=4000)
+    as_of: date | None = Field(
+        default=None, description="The day on screen, for a question a card asks about it. "
+                                  "Omitted for a typed message, which is about today.")
+
+
+@app.post("/chat", summary="The dashboard's chat box: one message to the n8n agent, its reply back")
+def chat(turn: ChatTurn) -> dict[str, str]:
+    body = {"action": "sendMessage", "sessionId": turn.session_id, "chatInput": turn.message}
+    if turn.as_of:
+        # The workflow's Set node reads this, and falls back to today without it.
+        body["as_of_date"] = turn.as_of.isoformat()
+    request = urllib.request.Request(N8N_CHAT_URL, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=CHAT_TIMEOUT_S) as response:
+            payload = json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise HTTPException(status_code=502, detail=(
+                "n8n has no public chat at this address. On the agent workflow's chat trigger, "
+                "turn on \"Make Chat Publicly Available\", then activate the workflow."))
+        raise HTTPException(status_code=502, detail=f"The agent failed (n8n returned HTTP {error.code}).")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise HTTPException(status_code=502, detail=(
+            "Couldn't reach the agent in n8n. Is the stack up? (docker compose up -d)"))
+    # n8n answers with the last node's item, or a list of them.
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    reply = payload.get("output") if isinstance(payload, dict) else None
+    if not isinstance(reply, str) or not reply.strip():
+        raise HTTPException(status_code=502, detail="The agent finished without a reply.")
+    return {"reply": reply}
+
+
+class WebFiles(StaticFiles):
+    """The page's files, rechecked on every load.
+
+    Without a Cache-Control header a browser guesses how long to keep a file, so
+    an update could pair the new page with last week's script.
+    """
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+# Mounted last: routes declared above take precedence over the static files.
+if WEB_DIR.is_dir():
+    app.mount("/", WebFiles(directory=WEB_DIR, html=True), name="web")
 
 
 def main() -> None:  # pragma: no cover - convenience entrypoint

@@ -3,7 +3,10 @@
   "nodes": [
     {
       "parameters": {
-        "options": {}
+        "public": true,
+        "options": {
+          "allowedOrigins": "http://localhost:5678"
+        }
       },
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1.4,
