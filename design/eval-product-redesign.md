@@ -227,3 +227,9 @@ engine is trusted.
 - Segment 4: verify the Garmin API terms (the AI clause, read-only).
 - Segment 4: with no written approval available, is X still the first version, or
   does the first version have to avoid §5.2(o)?
+- Journal (raised 8 Dec, CONTEXT F12): should food be a typed kind with a time of
+  last food and simple tags (dessert, fried, soft drink), so `get_patterns` can test
+  the food-to-sleep gap? Today it is free-text `note` entries. Decide before
+  `get_patterns` is built.
+- Coach rules (CONTEXT F13): before attributing a dip to a cause, ask what happened.
+  Read the time of day from the clock, and timestamps with their offset.

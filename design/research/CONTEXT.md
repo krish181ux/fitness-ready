@@ -8,8 +8,8 @@ and cite its findings rather than intuition.
 - **Raw tagged items** are in `design/research/<source>.jsonl`; per-source write-ups
   in `design/research/<source>.md`.
 
-**Last updated:** 25 Nov 2026. **Evidence base:** 939 tagged public complaints, plus
-one founder's 6 weeks of daily use.
+**Last updated:** 8 Dec 2026. **Evidence base:** 939 tagged public complaints, plus
+one founder's 10 weeks of daily use.
 
 ## Findings
 
@@ -29,6 +29,8 @@ source is strong, **Low** when it is suggestive.
 | F9 | **What people love is changed behaviour**, not data: quitting alcohol, getting sleep apnoea diagnosed. Behaviour change is rarely complained about, but heavily upvoted when it is. | Medium | App Store five-star reviews; Reddit 5% |
 | F10 | **Founder, 6 weeks:** used a general AI tool with raw data access 26 times against 4 uses of the purpose-built coach. Bugs surfaced when a number contradicted memory. Advice did not change behaviour. | Low (one user) | `exports/context-2026-11-06.md` (gitignored) |
 | F11 | **Users want to edit wrong data** (sleep segments, phantom workouts), because one error skews every downstream score. | Low | Garmin forums |
+| F12 | **Founder, 7 Nov–8 Dec: the cause of a bad night is usually something the watch can't see,** such as late food, a late movie with a soft drink, a child waking, late work or binge-watching. The cause came out only when the coach asked. The best-supported lever was the **gap between last food and sleep onset**: about 3 hours or more held resting HR and HRV, while dessert or a soft drink within about 1 hour of sleep gave the worst mornings. The user asked to log food in chat. Unlike F10, advice did change behaviour this time: dinner timing, rest days, and stopping a late-night series. | Low (one user) | coaching chat; journal entries (gitignored) |
+| F13 | **The coach's own errors were meaning errors** (as in F6), on the reasoning side: it read a local start time as UTC, assumed the time of day without checking, and twice attributed a dip to the wrong cause (illness, then an early dinner) before asking what happened. Garmin's `lastNightAvg` HRV can still be missing hours after waking. | Medium | coaching chat; matches F6 |
 
 ## External facts
 
@@ -45,6 +47,7 @@ source is strong, **Low** when it is suggestive.
 | **The native route gets answers wrong in the way our wedge targets.** A Washington Post columnist gave ChatGPT Health and Claude about ten years of Apple Watch data. The heart-health grade swung between F and B when he asked again, a change of watch was read as a change in his heart, and age and sex were forgotten. His doctor found no problem. | Secondary coverage only (the original is paywalled) | `research_notes/Wearable user discovery form/llm_privacy_consent.md` |
 | **No published survey measures** whether wearable users want to correct wrong data, or how many insist on local-only AI. The discovery form (`discovery-form.gs`) is our only evidence for both. | Verified absence (Nov 2026 search) | `reports/Wearable user discovery form.md` |
 | Free open-source MCP servers on Garmin's Personal API already exist. | Verified | `garmin_api_terms.md` |
+| **There is little public sleep data for Indian adults.** The only open device dataset found is sleepdata.org's "Urban Poor in India": actigraphy from low-income adults in Chennai, 2017–19. LASI (adults 45+) and the 2024 Time Use Survey give self-reported sleep. Oura's 2026 India report gives averages only (6 h 28 min a night) and no data. Nothing turned up on Kaggle or Strava. | Verified (Nov 2026 search) | [sleepdata.org](https://sleepdata.org/datasets/urbanpoor), [IIPS LASI](https://iipsindia.ac.in/node/6702) |
 | The vívoactive 5's FIT files carry undocumented message 140, which holds aerobic and anaerobic TE, recovery minutes and VO2 max that the Garmin app doesn't show. | Verified on 7 activities | this repo, 21 Oct 2026 |
 
 ## Method and caveats
@@ -86,6 +89,10 @@ source is strong, **Low** when it is suggestive.
 - Keep the file under about two pages. Detail belongs in the per-source files.
 
 ## Change log
+
+- **8 Dec 2026:** F12 (context the watch can't see, and the food-to-sleep gap) and F13
+  (the coach's own meaning errors), from a month of daily coaching. Added India sleep
+  datasets.
 
 - **25 Nov 2026:** Claude's and ChatGPT's native health integrations (US, Jan 2026)
   and their documented misreadings; the discovery-form research and its two gaps.
