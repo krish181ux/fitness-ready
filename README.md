@@ -11,7 +11,7 @@ the source of truth; this file is how to run it.
 ## Layout
 
 ```
-loader/    Garmin export or API pull -> DuckDB
+loader/    Garmin export or API pull, or a Samsung Health export -> DuckDB
 fetcher/   Garmin Connect API client and daily pull
 tools/     the named HTTP tools the agent calls, and the journal it writes
 web/       the dashboard and chat panel, served by the tools server at /
@@ -60,6 +60,45 @@ export data for the same day or activity converge on the same row.
 
 `raw/` and `*.duckdb` are gitignored. This is personal health data; keep it that
 way.
+
+## A Samsung watch
+
+```bash
+python -m loader.load_samsung ~/Downloads/samsung-export.zip --zone4 153
+WEARABLE_DB=wearable-samsung.duckdb make serve
+```
+
+On the phone: Samsung Health → ⋮ → Settings → Download personal data. The result
+is in My Files → Downloads → Samsung Health; compress that folder and copy it
+over. `--zone4` is where your heart-rate zone 4 starts: 20 minutes above it makes
+a session hard (Samsung Health shows your zones on a workout). For Docker, set
+`WEARABLE_DB_FILE=./wearable-samsung.duckdb` in `.env`.
+
+**No real export has been through this yet.** The layout comes from public parsers
+of other people's exports; the exercise and sleep-stage codes from Samsung's SDK
+reference. Compare a night and a session with the app before trusting the rest.
+
+| | From a Samsung export |
+|---|---|
+| Sleep, stages and score; breathing; blood oxygen | Yes |
+| Overnight HRV | Yes, but no baseline band, so readiness rests on the other three checks |
+| Resting HR | Worked out: the lowest half-hour average overnight |
+| Sessions, and whether they were hard | Yes, from the heart-rate trace |
+| Steps, stress, active calories | Yes |
+| Body Battery, training effect, recovery time | No. Recovery falls back on the assumed 24 h |
+
+Samsung data has its own database, and loading it over Garmin data is refused:
+one baseline across two watches reads a change of watch as a change in you.
+
+Why the export, when there are live routes:
+
+| Route | Daily sync | Overnight HRV | Needs |
+|---|---|---|---|
+| Personal-data export (built) | No, by hand | Yes | Nothing |
+| Health Connect | Yes | Not among the types Samsung says it syncs | An Android app of ours, or a third-party one |
+| Samsung Health Data SDK | Yes | No such type | An Android app; Samsung's partnership to distribute it |
+
+The coach's prompts and the loader's reminders still speak of Garmin.
 
 ## What the data can and cannot do
 

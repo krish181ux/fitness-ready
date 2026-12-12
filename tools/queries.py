@@ -318,6 +318,12 @@ def get_readiness_inputs(conn: duckdb.DuckDBPyConnection, as_of: date | None = N
     }
 
 
+def data_sources(conn: duckdb.DuckDBPyConnection) -> list[str]:
+    """Which vendors the daily rows came from, e.g. ['garmin']."""
+    return [r["source"] for r in _rows(
+        conn, "SELECT DISTINCT source FROM daily WHERE source IS NOT NULL ORDER BY source")]
+
+
 # ------------------------------------------------------------------ internals
 
 def _hrv_mean(conn: duckdb.DuckDBPyConnection, as_of: date, window_days: int) -> float | None:
