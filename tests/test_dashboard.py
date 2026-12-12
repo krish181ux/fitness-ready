@@ -123,3 +123,17 @@ def test_chat_reports_an_empty_reply_rather_than_showing_nothing(client, monkeyp
 
 def test_chat_rejects_an_empty_message(client):
     assert client.post("/chat", json={"session_id": "s", "message": ""}).status_code == 422
+
+
+@pytest.mark.parametrize("host", ["localhost:8000", "127.0.0.1:8000", "tools:8000"])
+def test_the_names_this_server_is_reached_by_are_served(client, host):
+    assert client.get("/", headers={"Host": host}).status_code == 200
+
+
+def test_a_rebound_domain_cannot_read_the_data(client):
+    """A page whose domain now points at 127.0.0.1 still sends its own name as Host."""
+    for path in ("/", "/app.js", "/health"):
+        assert client.get(path, headers={"Host": "attacker.example:8000"}).status_code == 400
+    response = client.post("/chat", headers={"Host": "attacker.example:8000"},
+                           json={"session_id": "s", "message": "how did I sleep?"})
+    assert response.status_code == 400

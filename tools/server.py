@@ -24,6 +24,7 @@ from typing import Any
 
 import duckdb
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -77,6 +78,14 @@ app = FastAPI(
     version="0.1.0",
     summary="Named, read-only tools over a Garmin-derived DuckDB.",
 )
+
+# Loopback keeps the network out, but not a web page that rebinds its own
+# domain to 127.0.0.1 and then reads health data from here. Answer only to the
+# names this server is really reached by: the browser on this machine, n8n on
+# the compose network ("tools"), and Starlette's TestClient ("testserver").
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get(
+    "TOOLS_ALLOWED_HOSTS", "localhost,127.0.0.1,tools,testserver").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 
 def _validate_range(start_date: date, end_date: date) -> None:

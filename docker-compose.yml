@@ -34,7 +34,9 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:v1.101.0
     container_name: wc-litellm
-    ports: ["4000:4000"]
+    # This machine only: with no master key set, anyone who could reach it could
+    # spend the provider keys.
+    ports: ["127.0.0.1:4000:4000"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./litellm/config.yaml:/app/config.yaml:ro
@@ -98,7 +100,9 @@ services:
   langfuse:
     image: langfuse/langfuse:2
     container_name: wc-langfuse
-    ports: ["3000:3000"]
+    # This machine only: traces hold health data and chat, and the defaults
+    # below are not secrets.
+    ports: ["127.0.0.1:3000:3000"]
     environment:
       - DATABASE_URL=postgresql://langfuse:langfuse@langfuse-db:5432/langfuse
       - NEXTAUTH_URL=http://localhost:3000
