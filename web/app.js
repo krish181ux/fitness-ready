@@ -113,10 +113,10 @@ const VERDICT = {
 };
 
 const CHECKS = {
-  sleep: { label: "Sleep", icon: "moon", accent: "var(--sleep)" },
-  hrv: { label: "HRV", icon: "wave", accent: "var(--hrv)" },
-  resting_hr: { label: "Resting HR", icon: "heart", accent: "var(--rhr)" },
-  recovery: { label: "Recovery", icon: "timer", accent: "var(--load)" },
+  sleep: { label: "Sleep", noun: "sleep", icon: "moon", accent: "var(--sleep)" },
+  hrv: { label: "HRV", noun: "HRV", icon: "wave", accent: "var(--hrv)" },
+  resting_hr: { label: "Resting HR", noun: "resting heart rate", icon: "heart", accent: "var(--rhr)" },
+  recovery: { label: "Recovery", noun: "recovery", icon: "timer", accent: "var(--load)" },
 };
 const CHECK_ORDER = ["sleep", "hrv", "resting_hr", "recovery"];
 const SESSIONS_SHOWN = 5;
@@ -144,17 +144,19 @@ const state = {
   allSessions: false,
   lastSessions: null,
 };
-const readinessCache = new Map();
+// Only requests still in flight are shared. A finished verdict is never reused:
+// a night that syncs late changes it, and the sleep card beside it is refetched.
+const readinessInFlight = new Map();
+const lastVerdict = new Map(); // day -> colour, so the week's dots don't blink
 
 function readiness(day) {
   const key = iso(day);
-  if (!readinessCache.has(key)) {
-    readinessCache.set(key, api("tools/get_readiness_inputs", { date: key }).catch((error) => {
-      readinessCache.delete(key);
-      throw error;
-    }));
+  if (!readinessInFlight.has(key)) {
+    readinessInFlight.set(key, api("tools/get_readiness_inputs", { date: key })
+      .then((r) => { lastVerdict.set(key, r.verdict.colour); return r; })
+      .finally(() => readinessInFlight.delete(key)));
   }
-  return readinessCache.get(key);
+  return readinessInFlight.get(key);
 }
 
 const el = {
@@ -257,7 +259,7 @@ function renderWeek() {
       return `<button class="day" type="button" data-day="${iso(d)}" ${d > state.latest ? "disabled" : ""}
         ${current ? 'aria-current="date"' : ""} aria-label="${long(d)}">
         <small>${fmt(d, { weekday: "short" })}</small><b class="num">${d.getDate()}</b>
-        <span class="dot" data-dot="${iso(d)}"></span></button>`;
+        <span class="dot ${lastVerdict.get(iso(d)) ?? ""}" data-dot="${iso(d)}"></span></button>`;
     }).join("")
     + `<button class="nav" type="button" data-shift="7" ${atEnd ? "disabled" : ""} aria-label="Next week">${icon("chevR")}</button>`;
   for (const d of days) {
@@ -330,11 +332,11 @@ function heroSentence(r) {
   if (failed.length) {
     sentences.push(upper(listJoin(failed.map((name) => checkPhrase(name, r)))) + ".");
   } else if (colour !== "insufficient_data") {
-    const passed = CHECK_ORDER.filter((n) => !missing.includes(n)).map((n) => CHECKS[n].label.replace("HR", "heart rate"));
-    sentences.push(`${upper(listJoin(passed).toLowerCase().replace("hrv", "HRV"))} all check out.`);
+    const passed = CHECK_ORDER.filter((n) => !missing.includes(n)).map((n) => CHECKS[n].noun);
+    sentences.push(`${upper(listJoin(passed))} all check out.`);
   }
   if (missing.length) {
-    const names = listJoin(missing.map((n) => CHECKS[n].label.replace("Resting HR", "resting HR").replace("Sleep", "sleep").replace("Recovery", "recovery")));
+    const names = listJoin(missing.map((n) => CHECKS[n].noun));
     sentences.push(colour === "insufficient_data"
       ? `There's no ${names} to go on, so the rubric won't make a call.`
       : `No ${names} to go on, so the call rests on the other checks.`);
@@ -357,7 +359,7 @@ function renderHero(r, day) {
       <p>${esc(heroSentence(r))}</p>
       <div class="hero-actions">
         <span class="action">${icon(meta.icon)} ${meta.action}</span>
-        <button class="cta" type="button" data-ask="Why is my readiness ${meta.label.toLowerCase()} ${when}, and what should I do about it?">${icon("sparkle")} Ask the coach why</button>
+        <button class="cta" type="button" data-as-of="${iso(day)}" data-ask="Why is my readiness ${meta.label.toLowerCase()} ${when}, and what should I do about it?">${icon("sparkle")} Ask the coach why</button>
       </div>
     </div>`;
 }
@@ -403,7 +405,8 @@ const head = (title, iconName, accent, right = "") => `
   <div class="card-head" style="--accent:${accent}">
     <div class="card-title"><span class="ic">${icon(iconName)}</span>${title}</div>${right}
   </div>`;
-const askBtn = (question, label = "Ask") => `<button class="ask" type="button" data-ask="${esc(question)}">${icon("sparkle")}${label}</button>`;
+// A card's question is about the day on screen, so it carries that date.
+const askBtn = (question, label = "Ask") => `<button class="ask" type="button" data-as-of="${iso(state.selected)}" data-ask="${esc(question)}">${icon("sparkle")}${label}</button>`;
 const failed = (card, title, iconName, accent, error) => {
   card.innerHTML = head(title, iconName, accent) + `<div class="empty">Couldn't load: ${esc(error.message)}</div>`;
 };
@@ -801,8 +804,12 @@ function fatal(error) {
 
 // ------------------------------------------------------------------- coach
 
+// Not crypto.randomUUID: it is missing over plain HTTP on anything but localhost.
+const newSessionId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 const coach = {
-  sessionId: store.get("coach.session") ?? crypto.randomUUID(),
+  sessionId: store.get("coach.session") ?? newSessionId(),
   messages: store.get("coach.messages") ?? [],
   busy: false,
 };
@@ -863,13 +870,11 @@ function md(source) {
 
 function starters() {
   const label = VERDICT[state.verdict]?.label.toLowerCase();
-  const asks = [
-    "Should I train hard today?",
-    state.verdict === "amber" || state.verdict === "red" ? `Why is my readiness ${label}?` : "What's driving my readiness today?",
-    "How did I sleep last night?",
-    "Is my HRV trending up or down?",
-  ];
-  return `<div class="starters">${asks.map((q) => `<button class="starter" type="button" data-ask="${esc(q)}">${icon("sparkle")}${esc(q)}</button>`).join("")}
+  const why = state.verdict === "amber" || state.verdict === "red" ? `Why is my readiness ${label}?` : "What's driving my readiness?";
+  const asks = ["Should I train hard today?", why, "How did I sleep last night?", "Is my HRV trending up or down?"];
+  // Only the readiness question is about the day on screen; the rest mean today.
+  const asOf = (q) => (q === why && state.selected ? `data-as-of="${iso(state.selected)}"` : "");
+  return `<div class="starters">${asks.map((q) => `<button class="starter" type="button" ${asOf(q)} data-ask="${esc(q)}">${icon("sparkle")}${esc(q)}</button>`).join("")}
     <button class="starter log" type="button" data-prefill="That session was a ">${icon("pencil")}Log how hard a session felt</button></div>`;
 }
 
@@ -882,7 +887,10 @@ function renderThread() {
     return;
   }
   thread.innerHTML = coach.messages.map((m, i) => {
-    if (m.role === "user") return `<div class="msg user">${esc(m.text)}</div>`;
+    if (m.role === "user") {
+      const about = m.asOf && m.asOf !== iso(today()) ? `<small>About ${short(parse(m.asOf))}</small>` : "";
+      return `<div class="msg user">${esc(m.text)}${about}</div>`;
+    }
     if (m.error) {
       return `<div class="msg bot error"><span class="orb"></span><div class="body"><p>${esc(m.error)}</p>
         <button class="retry" type="button" data-retry="${i}">Try again</button></div></div>`;
@@ -892,11 +900,11 @@ function renderThread() {
   thread.scrollTop = thread.scrollHeight;
 }
 
-async function send(text) {
+async function send(text, asOf) {
   text = text.trim();
   if (!text || coach.busy) return;
   coach.busy = true;
-  coach.messages.push({ role: "user", text });
+  coach.messages.push({ role: "user", text, asOf });
   save();
   renderThread();
   input.value = "";
@@ -915,13 +923,13 @@ async function send(text) {
     const res = await fetch("chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: coach.sessionId, message: text }),
+      body: JSON.stringify({ session_id: coach.sessionId, message: text, as_of: asOf }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `The coach returned HTTP ${res.status}.`);
     coach.messages.push({ role: "bot", text: data.reply });
   } catch (error) {
-    coach.messages.push({ role: "bot", error: error.message === "Failed to fetch" ? "Couldn't reach the tools server." : error.message, retry: text });
+    coach.messages.push({ role: "bot", error: error.message === "Failed to fetch" ? "Couldn't reach the tools server." : error.message, retry: text, asOf });
   } finally {
     clearInterval(timer);
     coach.busy = false;
@@ -976,7 +984,7 @@ function wireCoach() {
   $("#newChat").addEventListener("click", () => {
     if (coach.busy) return;
     coach.messages = [];
-    coach.sessionId = crypto.randomUUID();
+    coach.sessionId = newSessionId();
     save();
     renderThread();
     input.focus();
@@ -987,7 +995,7 @@ function wireCoach() {
 
   document.addEventListener("click", (event) => {
     const ask = event.target.closest("[data-ask]");
-    if (ask) { openCoach(); send(ask.dataset.ask); return; }
+    if (ask) { openCoach(); send(ask.dataset.ask, ask.dataset.asOf); return; }
     const prefill = event.target.closest("[data-prefill]");
     if (prefill) {
       openCoach();
@@ -1005,7 +1013,7 @@ function wireCoach() {
       // Drop the failed reply and the question it answered, then ask again.
       coach.messages.splice(index - 1, 2);
       save();
-      send(failedTurn.retry);
+      send(failedTurn.retry, failedTurn.asOf);
     }
   });
   renderThread();
